@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --kp-brand-rgb: 230 57 23;
+    --kp-brand-dark-rgb: 201 47 17;
+    --kp-sidebar-rgb: 10 10 10;
+    --kp-brand-on-sidebar-rgb: 230 57 23;
+  }
+
+  body {
+    font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  }
+}
+
+.kp-stripes {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgb(var(--kp-brand-rgb, 230 57 23)),
+    rgb(var(--kp-brand-rgb, 230 57 23)) 6px,
+    #ffffff 6px,
+    #ffffff 10px
+  );
+}
+
+@keyframes kp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kp-rise {
+  animation: kp-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kp-rise {
+    animation: none;
+  }
+}

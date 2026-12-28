@@ -1,0 +1,293 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  TENANT_ADMIN
+  MANAGER
+  USER
+}
+
+enum Belt {
+  WHITE
+  GREY
+  YELLOW
+  ORANGE
+  GREEN
+  BLUE
+  PURPLE
+  BROWN
+  BLACK
+}
+
+enum AthleteStatus {
+  ACTIVE
+  INACTIVE
+  FROZEN
+}
+
+model Tenant {
+  id               String        @id @default(uuid())
+  name             String
+  slug             String        @unique
+  brandLogoData    String?       @map("brand_logo_data") @db.Text
+  brandPrimaryColor String?       @map("brand_primary_color")
+  brandSidebarColor String?      @map("brand_sidebar_color")
+  brandName        String?       @map("brand_name")
+  brandTagline     String?       @map("brand_tagline")
+  brandDescription String?       @map("brand_description") @db.Text
+  isActive         Boolean       @default(true) @map("is_active")
+  classesPerStripe Int           @default(30) @map("classes_per_stripe")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  tenantUsers      TenantUser[]
+  athletes         Athlete[]
+  classGroups      ClassGroup[]
+  classEnrollments ClassEnrollment[]
+  attendances      Attendance[]
+  beltHistory      BeltHistory[]
+  documents        AthleteDocument[]
+  auditLogs        AuditLog[]
+
+  @@map("tenants")
+}
+
+model User {
+  id                 String       @id @default(uuid())
+  name               String
+  email              String       @unique
+  passwordHash       String       @map("password_hash")
+  isActive           Boolean      @default(true) @map("is_active")
+  failedLoginAttempts Int         @default(0) @map("failed_login_attempts")
+  lockedUntil        DateTime?    @map("locked_until")
+  deletedAt          DateTime?    @map("deleted_at")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+  tenantUsers        TenantUser[]
+  createdMemberships TenantUser[] @relation("TenantUserCreatedBy")
+  checkInsRegistered Attendance[] @relation("AttendanceRegisteredBy")
+  refreshTokens      RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+  auditLogs          AuditLog[]
+
+  @@map("users")
+}
+
+model TenantUser {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  tenantId    String   @map("tenant_id")
+  role        Role     @default(USER)
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy User?  @relation("TenantUserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, tenantId])
+  @@map("tenant_users")
+}
+
+model Athlete {
+  id                    String        @id @default(uuid())
+  tenantId              String        @map("tenant_id")
+  fullName              String        @map("full_name")
+  nickname              String?
+  photoUrl              String?       @map("photo_url")
+  cpf                   String?
+  birthDate             DateTime?     @map("birth_date")
+  gender                String?
+  email                 String?
+  phone                 String?
+  emergencyContactName  String?       @map("emergency_contact_name")
+  emergencyContactPhone String?       @map("emergency_contact_phone")
+  guardianName          String?       @map("guardian_name")
+  guardianPhone         String?       @map("guardian_phone")
+  guardianEmail         String?       @map("guardian_email")
+  belt                  Belt          @default(WHITE)
+  stripes               Int           @default(0)
+  weightCategory        String?       @map("weight_category")
+  enrollmentDate        DateTime      @default(now()) @map("enrollment_date")
+  status                AthleteStatus @default(ACTIVE)
+  medicalClearance      Boolean       @default(false) @map("medical_clearance")
+  healthNotes           String?       @map("health_notes") @db.Text
+  notes                 String?
+  exitReason            String?       @map("exit_reason")
+  deletedAt             DateTime?     @map("deleted_at")
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  attendances      Attendance[]
+  beltHistory      BeltHistory[]
+  classEnrollments ClassEnrollment[]
+  documents        AthleteDocument[]
+
+  @@unique([tenantId, cpf])
+  @@index([tenantId, status])
+  @@index([tenantId, belt])
+  @@index([tenantId, deletedAt])
+  @@map("athletes")
+}
+
+model AthleteDocument {
+  id           String    @id @default(uuid())
+  tenantId     String    @map("tenant_id")
+  athleteId    String    @map("athlete_id")
+  type         String
+  title        String
+  fileName     String    @map("file_name")
+  mimeType     String    @map("mime_type")
+  size         Int
+  filePath     String    @map("file_path")
+  issuedAt     DateTime? @map("issued_at")
+  expiresAt    DateTime? @map("expires_at")
+  uploadedById String?   @map("uploaded_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, athleteId])
+  @@index([tenantId, type, expiresAt])
+  @@map("athlete_documents")
+}
+
+model ClassGroup {
+  id             String       @id @default(uuid())
+  tenantId       String       @map("tenant_id")
+  name           String
+  instructorName String?      @map("instructor_name")
+  daysOfWeek     String       @map("days_of_week")
+  startTime      String       @map("start_time")
+  endTime        String       @map("end_time")
+  isActive       Boolean      @default(true) @map("is_active")
+  deletedAt      DateTime?    @map("deleted_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  attendances      Attendance[]
+  classEnrollments ClassEnrollment[]
+
+  @@index([tenantId, isActive])
+  @@index([tenantId, deletedAt])
+  @@map("class_groups")
+}
+
+model ClassEnrollment {
+  id           String   @id @default(uuid())
+  tenantId     String   @map("tenant_id")
+  athleteId    String   @map("athlete_id")
+  classGroupId String   @map("class_group_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  athlete    Athlete    @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  classGroup ClassGroup @relation(fields: [classGroupId], references: [id], onDelete: Cascade)
+
+  @@unique([athleteId, classGroupId])
+  @@index([tenantId, classGroupId])
+  @@index([tenantId, athleteId])
+  @@map("class_enrollments")
+}
+
+model Attendance {
+  id             String   @id @default(uuid())
+  tenantId       String   @map("tenant_id")
+  athleteId      String   @map("athlete_id")
+  classGroupId   String   @map("class_group_id")
+  checkInDate    DateTime @map("check_in_date") @db.Date
+  registeredById String?  @map("registered_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  athlete      Athlete    @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  classGroup   ClassGroup @relation(fields: [classGroupId], references: [id], onDelete: Cascade)
+  registeredBy User?      @relation("AttendanceRegisteredBy", fields: [registeredById], references: [id], onDelete: SetNull)
+
+  @@unique([athleteId, classGroupId, checkInDate])
+  @@index([tenantId, checkInDate])
+  @@index([tenantId, athleteId])
+  @@index([tenantId, athleteId, checkInDate])
+  @@map("attendances")
+}
+
+model BeltHistory {
+  id                      String   @id @default(uuid())
+  tenantId                String   @map("tenant_id")
+  athleteId               String   @map("athlete_id")
+  belt                    Belt
+  stripes                 Int      @default(0)
+  promotedAt              DateTime @default(now()) @map("promoted_at")
+  classesCountAtPromotion Int      @default(0) @map("classes_count_at_promotion")
+  promotedBy              String?  @map("promoted_by")
+  notes                   String?
+  createdAt               DateTime @default(now()) @map("created_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, athleteId, promotedAt])
+  @@map("belt_history")
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid())
+  jti          String    @unique
+  userId       String    @map("user_id")
+  tenantId     String    @map("tenant_id")
+  expiresAt    DateTime  @map("expires_at")
+  revokedAt    DateTime? @map("revoked_at")
+  replacedByJti String?  @map("replaced_by_jti")
+  userAgent    String?   @map("user_agent")
+  ipAddress    String?   @map("ip_address")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  tenantId  String?  @map("tenant_id")
+  userId    String?  @map("user_id")
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  metadata  Json?
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
