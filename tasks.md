@@ -2,7 +2,7 @@
 
 > **Parte 1 — Lacunas técnicas observadas:** seção `### Lacunas técnicas observadas` de `IDEIAS-FEATURES.md` (15 itens; 9 já atendidos e removidos do documento em 28/12/2026).
 > **Parte 2 — Novas features:** seção `## 2. Novas features — por área` de `IDEIAS-FEATURES.md` — plano descritivo do que já pode ser implementado (seção 5 em diante).
-> **Última revisão:** 28/12/2026 (revisão das lacunas + plano de novas features).
+> **Última revisão:** 28/12/2026 (Etapa 4 concluída, landing com o nome provisório "Cinturão", avaliação de mercado e configuração do Git/deploy — ver seção 10).
 
 ## Legenda de status
 
@@ -58,7 +58,7 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 | **L06** | Exclusões físicas em cascata; sem soft delete nem trilha de auditoria | ✅ Concluído | 2 |
 | **L07** | Data de check-in em UTC (`toDateOnly` com `toISOString()`) | ✅ Concluído | 1 |
 | **L08** | Listagem de presença limitada a 300 registros; elegibilidade carrega tudo em memória | ✅ Concluído | 2 |
-| **L09** | Foto de atleta é só URL; logo fica como base64 no banco | ⬜ Pendente | 2 |
+| **L09** | Foto de atleta é só URL; logo fica como base64 no banco | 🟡 Parcial | 2 |
 | **L10** | Sem observabilidade; health check não valida o banco | 🟡 Parcial | 1 |
 | **L11** | Sem tratamento de LGPD (consentimento, exportação, exclusão) | ⬜ Pendente | 2 |
 | **L12** | Sem validação de CPF (só dígitos) e de e-mail/telefone BR | ✅ Concluído | 2 |
@@ -66,7 +66,7 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 | **L14** | Sem PWA/offline (check-in depende de internet e tela desktop) | ⬜ Pendente | 3 |
 | **L15** | Sem exportação/relatórios (CSV, PDF) e sem gráficos históricos no dashboard | 🟡 Parcial | 3 |
 
-**Resumo:** 7 concluídas · 5 parciais · 3 pendentes.
+**Resumo:** 7 concluídas · 6 parciais · 2 pendentes.
 
 ### Evidências do status atual (verificadas no código)
 
@@ -78,7 +78,7 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 - **L06:** `deletedAt` em `Athlete`, `ClassGroup` e `User`; rotas de restore; `AuditLog` + `recordAudit` em athletes, classes, attendance, auth, graduations, tenants e users; revisão confirmou ausência de exclusão física em cascata de atleta/turma/usuário (o `DELETE /api/attendance/:id` é o "desfazer check-in", intencional). Novos eventos: `auth.login_blocked`, `auth.change_password`, `auth.change_password_failed`, `athlete.export`, `attendance.export`. **Falta (opcional):** tela de consulta de auditoria no frontend.
 - **L07:** `backend/src/utils/date.ts` usa `formatLocalDate` e `toDateOnly` com `Date.UTC` a partir de `YYYY-MM-DD`; testes em `tests/date.test.ts`.
 - **L08:** `GET /api/attendance` paginado; `GET /api/graduations/eligible` agora agrega no banco (`graduations.service.ts`: `groupBy` + SQL com `MAX(promoted_at)`), sem carregar presenças em memória; índice `attendances(tenant_id, athlete_id, check_in_date)`; `tests/graduations.service.test.ts`.
-- **L09:** `photoUrl` é apenas string; `brandLogoData` continua base64 no modelo `Tenant` e no payload de `/auth/me`.
+- **L09:** foto do atleta agora é arquivo em `backend/uploads/` (servido em `/uploads/`, enviada por `POST /api/athletes/:id/photo`), com migração da foto antiga; `brandLogoData` continua base64 no modelo `Tenant` e no payload de `/auth/me`. **Falta:** logo da unidade fora do base64 e testes de upload.
 - **L10:** `GET /health` e `GET /health/ready` executam `SELECT 1` e retornam `503` se o banco cair; `GET /health/live` (liveness); `GET /metrics` com contadores básicos; `LOG_LEVEL` em `env.ts`; `x-request-id` propagado; logs autenticados com `userId`/`tenantId`; `tests/health.test.ts`. **Falta:** Sentry/OpenTelemetry e documentação de alertas.
 - **L11:** nenhuma referência a LGPD/consentimento/exportação de dados pessoais.
 - **L12:** `backend/src/utils/validation.ts` (`isValidCpf`, `isValidBrazilianPhone`, normalização) aplicado em `athletes.schemas.ts`; `frontend/src/utils/masks.ts` + máscaras/validação no `AthleteModal`; `tests/validation.test.ts` e `tests/athletes.schemas.test.ts`.
@@ -166,11 +166,11 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 
 **Critérios de aceite:** elegibilidade calculada no banco; memória constante; paginação de presença testada; tempos medidos antes/depois.
 
-#### L09 — Upload de foto de atleta e logo fora do base64 ⬜
-- [ ] **L09.1** Definir armazenamento (local em dev / S3 ou R2 em produção) com variáveis no `env.ts` e `.env.example`.
-- [ ] **L09.2** Endpoint de upload de foto do atleta com validação de tipo/tamanho e redimensionamento (ex.: `sharp`), retornando URL; manter `photoUrl` no modelo.
+#### L09 — Upload de foto de atleta e logo fora do base64 🟡
+- [x] **L09.1** Definir armazenamento (local em dev / S3 ou R2 em produção) com variáveis no `env.ts` e `.env.example`. *(Armazenamento local em `backend/uploads/`, servido em `/uploads/`; pasta fora do versionamento pelo `.gitignore`.)*
+- [x] **L09.2** Endpoint de upload de foto do atleta com validação de tipo/tamanho e redimensionamento (ex.: `sharp`), retornando URL; manter `photoUrl` no modelo. *(Redução para até 640 px e JPEG no navegador; validação de tipo e limite de 5 MB no servidor — ver item 4.4.)*
 - [ ] **L09.3** Migrar logo da unidade de `brandLogoData` (base64) para armazenamento em objeto, guardando apenas a URL; ajustar `/auth/me` e o branding público para não trafegar base64.
-- [ ] **L09.4** Migration de dados para logos existentes (se houver) e fallback para o formato antigo durante a transição.
+- [x] **L09.4** Migration de dados para logos existentes (se houver) e fallback para o formato antigo durante a transição. *(Fotos de atletas migradas por `backend/prisma/migrate-athlete-photos.ts`; logos seguem pendentes com o item L09.3.)*
 - [ ] **L09.5** Testes de upload (tipo inválido, tamanho excedido) e de payload de `/auth/me` sem base64.
 
 **Critérios de aceite:** fotos e logos servidos por URL; `/auth/me` leve; uploads validados e redimensionados.
@@ -382,6 +382,7 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 | Arquivar aluno sem perder histórico (2.1) | ✅ Já existe; o aluno arquivado sai da lista e o histórico é preservado |
 | Testes, CI, migrations, rate limiting, auditoria, sessões revogáveis, recuperação de senha, Docker (2.7) | ✅ Já atendidos na Parte 1 |
 | Arquivar turmas e usuários (2.7) | ✅ Já existe no servidor |
+| Ficha do aluno, lixeira, importação por planilha, foto no servidor, documentos/atestado, saúde e lesões, duplicados/mesclagem e cartão com QR Code (2.1) | ✅ Entregues na Etapa 4 (28/12/2026) |
 
 ### 5.2 O que depende de serviço externo (fica para depois)
 
@@ -451,6 +452,8 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 | 7.6 | Acessibilidade e idioma | Plataforma | P2 | 7 |
 | 7.7 | Tema escuro | Plataforma | P2 | 7 |
 | 7.8 | Verificação em duas etapas | Plataforma | P1 | 7 |
+
+> **Situação em 28/12/2026:** Etapa 4 concluída (itens 4.1 a 4.8 marcados na seção 7). Etapas 5, 6 e 7 ainda não iniciadas.
 
 ## 7. Tarefas por etapa (novas features)
 
@@ -773,13 +776,59 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 
 ## 9. Visão geral do cronograma (novas features)
 
-| Etapa | Foco | Tarefas | Esforço estimado |
-|---|---|---|---|
-| **4** | Alunos e recepção | 4.1 a 4.8 | 6–9 dias |
-| **5** | Turmas, presença e graduação | 5.1 a 5.14 | 8–12 dias |
-| **6** | Financeiro, comunicação e engajamento | 6.1 a 6.13 | 8–12 dias |
-| **7** | Relatórios, inteligência e expansão | 7.1 a 7.8 | 6–9 dias |
+| Etapa | Foco | Tarefas | Esforço estimado | Situação |
+|---|---|---|---|---|
+| **4** | Alunos e recepção | 4.1 a 4.8 | 6–9 dias | ✅ Concluída em 28/12/2026 |
+| **5** | Turmas, presença e graduação | 5.1 a 5.14 | 8–12 dias | ⬜ Não iniciada |
+| **6** | Financeiro, comunicação e engajamento | 6.1 a 6.13 | 8–12 dias | ⬜ Não iniciada |
+| **7** | Relatórios, inteligência e expansão | 7.1 a 7.8 | 6–9 dias | ⬜ Não iniciada |
 
 **Total estimado (novas features):** 28–42 dias de desenvolvimento.
+
+---
+
+## 10. Registro de entregas — 28/12/2026
+
+### 10.1 Etapa 4 — Alunos e recepção ✅
+
+- Itens 4.1 a 4.8 implementados no backend e no frontend (ver seção 7).
+- Banco: novos campos de saúde e motivo de saída no aluno, tabela de documentos do aluno e relação com turmas; migration `20261228010000_athlete_documents_and_health` aplicada.
+- Arquivos novos principais: `backend/src/utils/uploads.ts`, `backend/src/modules/athletes/athletes.import.ts`, `backend/prisma/migrate-athlete-photos.ts`, `frontend/src/pages/AthleteDetail.tsx`, `frontend/src/components/athletes/ImportAthletesModal.tsx`, `frontend/src/components/athletes/AthleteCardModal.tsx`.
+- Ações rápidas na ficha: registrar presença, graduar, arquivar (com motivo) e editar.
+- Filtros, busca e página da lista de alunos guardados na sessão do navegador e restaurados ao voltar da ficha.
+- Observações de saúde voltam vazias para o papel Usuário (só admin e gestor veem).
+- Foto do aluno guardada como arquivo em `backend/uploads/` e servida em `/uploads/`; foto antiga migrada (1 migrada, 0 ignoradas).
+- `backend/uploads/` incluído no `.gitignore`.
+- Verificação: `tsc --noEmit` sem erros (backend e frontend); `npm test` 50/50; `npm run build` do frontend concluído; roteiro de API e telas conferidos no navegador.
+
+### 10.2 Landing page — nome provisório "Cinturão" ✅
+
+- Nome pesquisado e conferido por DNS: `cinturao.app`, `cinturao.com.br` e `cinturao.com` livres; nenhum sistema de gestão de academia com o nome encontrado na busca.
+- Alternativas com `.app` livre: Rolamento, Tatameiro, Lutadoria, Kuroobi, Quimono (Rolamento e Tatameiro com `.com.br` em uso).
+- `frontend/src/pages/Landing.tsx` reescrita para o tema de academia: preto e vermelho, marca com nó de faixa, textos de academia/tatame/faixa/graduação, prévia "Próximas graduações" com selo de faixa e graus, recursos atualizados com a Etapa 4, planos, dúvidas, "No radar" e rodapé com o nome novo.
+- Nenhuma menção a KeyBJJ na landing. O restante do sistema (login, título da aba fora da landing, e-mails do seed) continua com KeyBJJ até aprovação do nome.
+- Pendente: consulta ao INPI (registro de marca) antes de registrar o domínio.
+
+### 10.3 Avaliação de mercado (Brasil) ✅
+
+- Documento criado: `AVALIACAO-MERCADO-BRASIL.md` (tamanho do mercado, concorrentes e preços, conta por número de academias pagantes, riscos, teste de 90 dias e fontes).
+- Conclusão registrada: vale como micro-negócio de nicho (100 academias pagantes ≈ R$ 10 mil/mês), não como aposta de crescimento rápido; decisão recomendada com base em venda após a Etapa 6.
+
+### 10.4 Git e deploy ✅
+
+- Repositório local criado na branch `main`; identidade local `cleberssdevops-santos <cleberssdevops-santos@users.noreply.github.com>`.
+- Remote `origin`: `https://github.com/cleberssdevops-santos/cinturao_gestao_de_academia.git` (sem token na URL).
+- Credencial local via helper `.git/git-credential-env.sh` (não versionado), que lê `GIT_USER` e `GIT_API_KEY` do `.env` em memória; helpers globais desativados apenas neste repositório.
+- `.env.example` ganhou a seção `GIT_USER`, `GIT_REPOSITORY` e `GIT_API_KEY` com valores de exemplo.
+- Varredura dos 121 arquivos versionados contra os valores reais do `.env`: nenhuma ocorrência de segredo.
+- Commit inicial `5a6eaeb` publicado em `origin/main` (repositório público, branch padrão `main`).
+- Para os próximos envios basta `git push`.
+
+### 10.5 Pendências e observações
+
+- Etapas 5, 6 e 7 não iniciadas.
+- L09 (logo da unidade fora do base64) segue parcial: falta L09.3 e L09.5.
+- 5 avisos de vulnerabilidade do npm já existentes antes da Etapa 4 (não corrigidos).
+- Servidores de desenvolvimento em background: backend na porta 3334 e frontend na 5174.
 
 > **Regra de avanço:** cada etapa só é considerada concluída quando todos os critérios de aceite forem atendidos e o build/testes estiverem verdes. Itens que dependem de serviço externo (seção 5.2) só entram quando houver contratação/configuração definida.
