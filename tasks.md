@@ -2,7 +2,7 @@
 
 > **Parte 1 — Lacunas técnicas observadas:** seção `### Lacunas técnicas observadas` de `IDEIAS-FEATURES.md` (15 itens; 9 já atendidos e removidos do documento em 28/12/2026).
 > **Parte 2 — Novas features:** seção `## 2. Novas features — por área` de `IDEIAS-FEATURES.md` — plano descritivo do que já pode ser implementado (seção 5 em diante).
-> **Última revisão:** 28/12/2026 (Etapa 4 concluída, landing com o nome provisório "Cinturão", avaliação de mercado e configuração do Git/deploy — ver seção 10).
+> **Última revisão:** 29/12/2026 (Etapa 5 em andamento — itens 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.9, 5.10 e 5.11 concluídos; ver seções 11 e 12).
 
 ## Legenda de status
 
@@ -518,7 +518,7 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 #### 4.8 Cartão do aluno com QR Code (P2)
 - [x] **4.8.1** Gerar um cartão do aluno com nome, turma, faixa, grau e QR Code de identificação.
 - [x] **4.8.2** Impressão do cartão em tamanho de crachá e opção de baixar em PDF. *(Impressão em 85,6 × 54 mm; o PDF sai pela janela de impressão do navegador.)*
-- [x] **4.8.3** O QR Code do cartão é o mesmo usado no check-in por QR Code (item 5.3). *(O cartão grava o código `athlete:<id>`; a leitura no check-in entra com o item 5.3.)*
+- [x] **4.8.3** O QR Code do cartão é o mesmo usado no check-in por QR Code (item 5.3). *(O cartão grava o código `athlete:<id>`; a leitura no check-in foi entregue no item 5.3 em 29/12/2026.)*
 
 **Verificação da Etapa 4 (28/12/2026):** `tsc --noEmit` sem erros no backend e no frontend; `npm test` no backend 50/50; `npm run build` do frontend concluído; roteiro de API executado contra o servidor local (foto, documento, atestado vencido, lixeira, importação, duplicados, mesclagem e aviso de saúde no check-in) e telas conferidas no navegador (ficha, cartão com QR, importação, ações rápidas da ficha).
 
@@ -530,53 +530,53 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 
 **Pré-requisitos:** Etapa 4 concluída (ficha, foto e cartão do aluno).
 
-#### 5.1 Dias da turma estruturados e bloqueio de check-in em dia errado (P1)
-- [ ] **5.1.1** Trocar o texto livre de dias da semana por seleção de dias (segunda a domingo), mantendo a leitura dos dados antigos.
-- [ ] **5.1.2** Impedir o check-in em dia em que a turma não acontece, com aviso claro e opção de registrar mesmo assim para gestores.
-- [ ] **5.1.3** Ajustar a criação e edição de turmas para o novo formato.
+#### 5.1 Dias da turma estruturados e bloqueio de check-in em dia errado (P1) ✅
+- [x] **5.1.1** Trocar o texto livre de dias da semana por seleção de dias (segunda a domingo), mantendo a leitura dos dados antigos.
+- [x] **5.1.2** Impedir o check-in em dia em que a turma não acontece, com aviso claro e opção de registrar mesmo assim para gestores.
+- [x] **5.1.3** Ajustar a criação e edição de turmas para o novo formato.
 
 **Critérios de aceite:** turma cadastrada com dias corretos; check-in em dia errado é bloqueado para usuários comuns; turmas antigas continuam funcionando.
 
-#### 5.2 Grade semanal visual (P1)
-- [ ] **5.2.1** Calendário da semana com as turmas posicionadas por dia e horário, mostrando professor e alunos vinculados.
-- [ ] **5.2.2** Destaque de conflitos de horário (mesmo professor ou mesmo espaço em duas turmas ao mesmo tempo).
-- [ ] **5.2.3** Filtro por unidade e por professor.
+#### 5.2 Grade semanal visual (P1) ✅
+- [x] **5.2.1** Calendário da semana com as turmas posicionadas por dia e horário, mostrando professor e alunos vinculados.
+- [x] **5.2.2** Destaque de conflitos de horário (mesmo professor ou mesmo espaço em duas turmas ao mesmo tempo).
+- [x] **5.2.3** Filtro por unidade e por professor.
 
 **Critérios de aceite:** a grade reflete as turmas cadastradas; conflitos aparecem destacados; filtros funcionam.
 
-#### 5.3 Check-in por QR Code e modo quiosque (P1)
-- [ ] **5.3.1** Tela de quiosque para tablet na recepção: o aluno aponta o cartão/QR Code e a presença é registrada na turma do dia.
-- [ ] **5.3.2** Validação: aluno vinculado à turma, dia correto, presença não duplicada no mesmo dia.
-- [ ] **5.3.3** Feedback visual e sonoro de sucesso e de erro, e modo de tela cheia.
-- [ ] **5.3.4** Opção de desfazer o último check-in na própria tela de quiosque.
+#### 5.3 Check-in por QR Code e modo quiosque (P1) ✅
+- [x] **5.3.1** Tela de quiosque para tablet na recepção: o aluno aponta o cartão/QR Code e a presença é registrada na turma do dia.
+- [x] **5.3.2** Validação: aluno vinculado à turma, dia correto, presença não duplicada no mesmo dia.
+- [x] **5.3.3** Feedback visual e sonoro de sucesso e de erro, e modo de tela cheia.
+- [x] **5.3.4** Opção de desfazer o último check-in na própria tela de quiosque.
 
 **Critérios de aceite:** ler o QR Code registra a presença correta; aluno de outra turma ou dia é recusado com aviso; não duplica presença.
 
-#### 5.4 Capacidade da turma e lista de espera (P2)
-- [ ] **5.4.1** Campo de vagas por turma (opcional) e indicador de ocupação no card da turma.
-- [ ] **5.4.2** Lista de espera quando a turma está cheia, com posição e aviso quando abre vaga.
-- [ ] **5.4.3** Bloqueio de novo vínculo acima da capacidade, com opção de entrar na lista de espera.
+#### 5.4 Capacidade da turma e lista de espera (P2) ✅
+- [x] **5.4.1** Campo de vagas por turma (opcional) e indicador de ocupação no card da turma.
+- [x] **5.4.2** Lista de espera quando a turma está cheia, com posição e aviso quando abre vaga.
+- [x] **5.4.3** Bloqueio de novo vínculo acima da capacidade, com opção de entrar na lista de espera.
 
 **Critérios de aceite:** turma cheia não aceita novo aluno sem entrar na espera; vaga liberada avisa o próximo da fila.
 
-#### 5.5 Aulas experimentais (P2)
-- [ ] **5.5.1** Cadastro de interessados (nome, telefone, origem do contato, turma e data da aula experimental).
-- [ ] **5.5.2** Situação do interessado: agendado, compareceu, matriculado, desistiu.
-- [ ] **5.5.3** Conversão do interessado em aluno com um clique, aproveitando os dados já preenchidos.
+#### 5.5 Aulas experimentais (P2) ✅
+- [x] **5.5.1** Cadastro de interessados (nome, telefone, origem do contato, turma e data da aula experimental).
+- [x] **5.5.2** Situação do interessado: agendado, compareceu, matriculado, desistiu.
+- [x] **5.5.3** Conversão do interessado em aluno com um clique, aproveitando os dados já preenchidos.
 
 **Critérios de aceite:** interessado percorre o fluxo até virar aluno; origem do contato fica registrada.
 
-#### 5.6 Presença por aluno: calendário e sequência de treinos (P2)
-- [ ] **5.6.1** Calendário de treinos do aluno (dias treinados no mês) na ficha.
-- [ ] **5.6.2** Sequência atual de dias/semanas treinando e recorde pessoal.
-- [ ] **5.6.3** Resumo de frequência por turma.
+#### 5.6 Presença por aluno: calendário e sequência de treinos (P2) ✅
+- [x] **5.6.1** Calendário de treinos do aluno (dias treinados no mês) na ficha.
+- [x] **5.6.2** Sequência atual de dias/semanas treinando e recorde pessoal.
+- [x] **5.6.3** Resumo de frequência por turma.
 
 **Critérios de aceite:** calendário e sequência batem com as presenças registradas.
 
-#### 5.7 Relatório de ocupação (P2)
-- [ ] **5.7.1** Taxa de ocupação por turma, horário e professor (alunos vinculados e presença média).
-- [ ] **5.7.2** Lista de horários ociosos e horários mais cheios.
-- [ ] **5.7.3** Exportação em planilha.
+#### 5.7 Relatório de ocupação (P2) ✅
+- [x] **5.7.1** Taxa de ocupação por turma, horário e professor (alunos vinculados e presença média).
+- [x] **5.7.2** Lista de horários ociosos e horários mais cheios.
+- [x] **5.7.3** Exportação em planilha.
 
 **Critérios de aceite:** números conferem com as turmas e presenças; exportação respeita o período escolhido.
 
@@ -586,23 +586,23 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 
 **Critérios de aceite:** relatório mensal confere com as turmas realizadas.
 
-#### 5.9 Regras de graduação por faixa e idade (P1)
-- [ ] **5.9.1** Metas de aulas por faixa e por faixa etária (infantil e adulto), em vez de uma meta única por unidade.
-- [ ] **5.9.2** Faixas infantis (cinza, amarela, laranja e verde) com critérios próprios.
-- [ ] **5.9.3** Tela de configuração das regras por unidade.
+#### 5.9 Regras de graduação por faixa e idade (P1) ✅
+- [x] **5.9.1** Metas de aulas por faixa e por faixa etária (infantil e adulto), em vez de uma meta única por unidade.
+- [x] **5.9.2** Faixas infantis (cinza, amarela, laranja e verde) com critérios próprios.
+- [x] **5.9.3** Tela de configuração das regras por unidade.
 
 **Critérios de aceite:** elegibilidade usa a regra da faixa/idade do aluno; unidade consegue configurar as metas.
 
-#### 5.10 Critérios além da frequência (P1)
-- [ ] **5.10.1** Tempo mínimo na faixa (em meses) como critério de elegibilidade.
-- [ ] **5.10.2** Registro de avaliação técnica, comportamento e resultados em competição no cadastro do aluno.
-- [ ] **5.10.3** Tela de elegibilidade mostrando cada critério atendido ou pendente, com o motivo.
+#### 5.10 Critérios além da frequência (P1) ✅
+- [x] **5.10.1** Tempo mínimo na faixa (em meses) como critério de elegibilidade.
+- [x] **5.10.2** Registro de avaliação técnica, comportamento e resultados em competição no cadastro do aluno.
+- [x] **5.10.3** Tela de elegibilidade mostrando cada critério atendido ou pendente, com o motivo.
 
 **Critérios de aceite:** aluno só aparece como elegível quando cumpre todos os critérios ativos; a tela explica o que falta.
 
-#### 5.11 Histórico de graduação com responsável vinculado (P2)
-- [ ] **5.11.1** Guardar quem promoveu (usuário do sistema) além do nome em texto.
-- [ ] **5.11.2** Exibir responsável, data e observação no histórico de graduação.
+#### 5.11 Histórico de graduação com responsável vinculado (P2) ✅
+- [x] **5.11.1** Guardar quem promoveu (usuário do sistema) além do nome em texto.
+- [x] **5.11.2** Exibir responsável, data e observação no histórico de graduação.
 
 **Critérios de aceite:** cada promoção mostra o responsável vinculado ao usuário.
 
@@ -779,7 +779,7 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 | Etapa | Foco | Tarefas | Esforço estimado | Situação |
 |---|---|---|---|---|
 | **4** | Alunos e recepção | 4.1 a 4.8 | 6–9 dias | ✅ Concluída em 28/12/2026 |
-| **5** | Turmas, presença e graduação | 5.1 a 5.14 | 8–12 dias | ⬜ Não iniciada |
+| **5** | Turmas, presença e graduação | 5.1 a 5.14 | 8–12 dias | 🟡 Em andamento — 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.9, 5.10 e 5.11 concluídos em 29/12/2026 |
 | **6** | Financeiro, comunicação e engajamento | 6.1 a 6.13 | 8–12 dias | ⬜ Não iniciada |
 | **7** | Relatórios, inteligência e expansão | 7.1 a 7.8 | 6–9 dias | ⬜ Não iniciada |
 
@@ -826,9 +826,131 @@ Critérios: **impacto no negócio/risco** (segurança, perda de dados, indisponi
 
 ### 10.5 Pendências e observações
 
-- Etapas 5, 6 e 7 não iniciadas.
+- Etapa 5 em andamento (5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.9, 5.10 e 5.11 concluídos em 29/12/2026 — ver seções 11 e 12); etapas 6 e 7 não iniciadas.
 - L09 (logo da unidade fora do base64) segue parcial: falta L09.3 e L09.5.
 - 5 avisos de vulnerabilidade do npm já existentes antes da Etapa 4 (não corrigidos).
 - Servidores de desenvolvimento em background: backend na porta 3334 e frontend na 5174.
 
 > **Regra de avanço:** cada etapa só é considerada concluída quando todos os critérios de aceite forem atendidos e o build/testes estiverem verdes. Itens que dependem de serviço externo (seção 5.2) só entram quando houver contratação/configuração definida.
+
+
+---
+
+## 11. Registro de entregas — 29/12/2026
+
+### 11.1 Etapa 5 — itens 5.1, 5.2, 5.3, 5.9 e 5.10 ✅
+
+Plano dos 5 pontos registrado em `PLANO-EXECUCAO-5-PRIMEIROS.md` antes da execução.
+
+**Banco (uma migration):** `20261229000000_class_weekdays_room_and_graduation_rules`
+- `class_groups`: `week_days` (lista de dias, 0=Dom … 6=Sáb) e `room` (espaço/tatame); backfill de `week_days` a partir do texto antigo (`Seg, Qua, Sex` → `[1,3,5]`).
+- `graduation_rules`: regra por unidade + faixa + faixa etária (`CHILD`/`ADULT`) com meta de aulas, tempo mínimo na faixa, notas mínimas técnica e de comportamento e exigência de competição.
+- `athletes`: `technical_evaluation`, `behavior_evaluation`, `competition_results`.
+
+**5.1 Dias da turma estruturados e bloqueio de check-in em dia errado**
+- `backend/src/utils/weekdays.ts`: leitura do texto legado, normalização, formatação, dia da semana de uma data e sobreposição de horários.
+- API de turmas aceita `weekDays` (lista) e continua aceitando `daysOfWeek` em texto; resposta devolve `weekDays`, rótulo `daysOfWeek` e `room`.
+- Check-in (`POST /api/attendance/check-in`): bloqueia com 400 e código `CLASS_DAY_MISMATCH` quando a data não é dia da turma; `force: true` registra mesmo assim e grava `forced` na auditoria.
+- Frontend: `Classes.tsx` com seleção de dias (Seg a Dom) e campo "Espaço/Tatame"; `CheckIn.tsx` com aviso de dia errado e confirmação "Registrar mesmo assim" para gestores.
+
+**5.2 Grade semanal visual**
+- Nova tela `/schedule` (`frontend/src/pages/Schedule.tsx`) no menu principal: grade de segunda a domingo com eixo de horas, cards posicionados por horário (nome, professor, espaço, alunos), clique abre os alunos da turma.
+- Conflitos destacados em vermelho (mesmo professor ou mesmo espaço em horários sobrepostos), com contagem no topo.
+- Filtros por professor, por unidade (troca de unidade quando o usuário tem mais de uma) e opção de mostrar turmas inativas; lista por dia em telas pequenas.
+
+**5.3 Check-in por QR Code e modo quiosque**
+- Novo endpoint `POST /api/attendance/qr-check-in` (`code` do cartão, `classGroupId` opcional, `date` opcional, `force` opcional): valida código, aluno ativo da unidade, turma do dia (automático escolhe a turma do aluno que acontece hoje, mais próxima do horário), vínculo do aluno à turma, dia correto e presença não duplicada (409 `ALREADY_CHECKED_IN`). Devolve aluno, turma, presença e avisos de saúde; registra auditoria.
+- Nova tela `/kiosk` (`frontend/src/pages/Kiosk.tsx`): leitura contínua de QR pela câmera (`html5-qrcode`), campo manual/leitor USB, seleção de turma (automático ou fixa), feedback em tela cheia com som (Web Audio), tela cheia, relógio e "Desfazer último check-in".
+- Atalho "Modo quiosque" na tela de Check-in e item "Quiosque" no menu.
+- `ApiError` do frontend passou a carregar o `code` do erro.
+
+**5.9 Regras de graduação por faixa e idade**
+- `graduations.service.ts`: faixa etária (infantil < 16 anos; adulto 16+ ou sem data de nascimento), 10 combinações configuráveis (5 infantis + 5 adultas), resolução da regra com fallback para a meta padrão da unidade.
+- Rotas `GET /api/graduations/rules` e `PUT /api/graduations/rules` (com auditoria); `/eligible` e `/athletes/:id/history` usam a regra da faixa/idade.
+- Frontend: botão "Regras" na tela de Graduações com modal de configuração das 10 combinações; candidato mostra a faixa etária e a meta da sua regra.
+
+**5.10 Critérios além da frequência**
+- Campos no aluno: `technicalEvaluation` (0–10), `behaviorEvaluation` (0–10) e `competitionResults` (texto), no cadastro/edição e na ficha.
+- Elegibilidade devolve `criteria` (aulas, tempo mínimo na faixa, avaliação técnica, comportamento, competição) com situação, valor atual, meta e motivo de pendência; `isEligible` só é verdadeiro quando todos os critérios ativos são atendidos.
+- Frontend: chips de critérios e motivo do que falta na lista de Graduações e no histórico; campos de avaliação no modal do aluno e seção "Avaliação & Competição" na ficha.
+
+**Verificação executada**
+- `tsc --noEmit` sem erros no backend e no frontend.
+- `npm test` no backend: 66/66 (novos testes de dias da semana, leitura do QR, faixa etária, regras e critérios de graduação).
+- `npm run build` do frontend concluído.
+- Migration aplicada no banco local com backfill conferido (turmas antigas: `Seg, Qua, Sex` → `[1,3,5]`; `Ter, Qui` → `[2,4]`).
+- Roteiro de API contra o servidor local: 18/18 verificações (turma com dias/espaço, check-in bloqueado e forçado, QR inválido/dia errado/sucesso/duplicado/automático, regras de graduação, critérios, avaliações e limpeza dos dados de teste).
+- Não houve verificação visual no navegador (câmera do quiosque e grade semanal) — conferir na interface.
+
+### 11.2 Próximos itens (Etapa 5)
+
+> Atualizado em 29/12/2026 após a entrega da seção 12: 5.4, 5.5, 5.6, 5.7 e 5.11 concluídos. Restam os itens abaixo.
+
+| Ordem | Item | Feature | Prioridade |
+|---|---|---|---|
+| 1 | 5.12 | Mural de graduação | P2 |
+| 2 | 5.13 | Certificado de graduação em PDF | P2 |
+| 3 | 5.14 | Simulador de progressão | P2 |
+| 4 | 5.8 | Ponto do instrutor | P3 |
+
+Depois da Etapa 5: Etapa 6 (financeiro, comunicação e engajamento) e Etapa 7 (relatórios, inteligência e expansão).
+
+
+---
+
+## 12. Registro de entregas — 29/12/2026 (2ª rodada)
+
+### 12.1 Etapa 5 — itens 5.4, 5.5, 5.6, 5.7 e 5.11 ✅
+
+Plano dos 5 pontos registrado em `PLANO-EXECUCAO-5-PROXIMOS.md` antes da execução.
+
+**Banco (uma migration):** `20261229010000_capacity_waitlist_trials_and_promoter`
+- `class_groups`: `capacity` (vagas opcionais).
+- `class_waitlist`: fila de espera por turma (única por aluno + turma, com `notified_at`).
+- `trial_classes`: interessados em aula experimental (nome, telefone, e-mail, origem, turma, data, situação, aluno convertido).
+- `belt_history`: `promoted_by_id` (FK para `users`, `onDelete: SetNull`) + backfill pelo nome do usuário na mesma unidade.
+
+**5.4 Capacidade da turma e lista de espera**
+- API de turmas: `capacity` na criação/edição; resposta devolve `capacity`, `waitlistCount` e `waitlistNotifiedCount`.
+- `POST /api/classes/:id/athletes`: bloqueia com `409 CLASS_FULL` acima da capacidade; com `waitlist: true` coloca na lista de espera.
+- Rotas `GET /api/classes/:id/waitlist` (com posição), `POST /api/classes/:id/waitlist` e `DELETE /api/classes/:id/waitlist/:athleteId`.
+- Aviso de vaga: ao desvincular um aluno (ou aumentar a capacidade) com fila e vaga livre, o próximo é marcado como avisado e a resposta devolve `waitlistNotified`.
+- Frontend: campo "Vagas" no modal de turma; card com barra de ocupação, "Turma cheia" e contagem da lista de espera; `ClassStudentsModal` com ocupação no cabeçalho, seção da lista de espera (posição, selo "Avisado", remover) e oferta "Entrar na lista de espera" quando a turma está cheia.
+
+**5.5 Aulas experimentais**
+- Novo módulo `backend/src/modules/trials/trials.routes.ts` (`/api/trials`): listar com filtro de situação e período + resumo, criar, editar, remover e `POST /api/trials/:id/convert`.
+- Conversão cria o aluno com nome, telefone, e-mail e observações (data da aula, origem e notas), vincula à turma se houver vaga (senão avisa que a turma está cheia), marca o interessado como matriculado e guarda o aluno convertido.
+- Frontend: nova tela `/trials` ("Aulas experimentais") no menu, com resumo por situação, busca, filtro, cadastro/edição, ações de situação (compareceu/desistiu) e "Converter em aluno" (abre a ficha do aluno criado).
+
+**5.6 Presença por aluno: calendário e sequência de treinos**
+- `GET /api/athletes/:id/overview` devolve `attendanceDays` (dias distintos treinados, em ordem crescente), `stats.bestStreak` (recorde pessoal) e `attendanceByClass` (total por turma).
+- Utilitário `backend/src/utils/streak.ts` (`computeStreaks`) com a regra de folga de até 4 dias entre treinos e recência de 7 dias para a sequência atual.
+- Frontend: componente `AttendanceCalendar` (calendário mensal com navegação e dias treinados destacados), card "Recorde de sequência" e seção "Frequência" na ficha do atleta com o resumo por turma.
+
+**5.7 Relatório de ocupação**
+- Novo módulo `backend/src/modules/reports/` (`/api/reports`): `GET /api/reports/occupancy?from=&to=` (por turma: alunos/vagas, aulas no período, presenças, média por aula, taxa de ocupação e de vínculos; totais; horários mais cheios e mais ociosos) e `GET /api/reports/occupancy/export?from=&to=` (CSV).
+- Serviço `reports.service.ts` com `countSessionsInPeriod` e `buildOccupancyReport` (testáveis).
+- Frontend: nova tela `/reports` ("Relatórios") no menu, com filtro de período, cards de resumo, rankings de horários mais cheios/ociosos, tabela por turma e exportação CSV.
+
+**5.11 Histórico de graduação com responsável vinculado**
+- A promoção grava `promotedById` (usuário logado) além do nome em texto; histórico da ficha e de graduações devolve `promotedByUser: { id, name }`.
+- Frontend: ficha do atleta e modal de histórico em Graduações mostram o responsável com o selo "usuário vinculado" quando há correspondência.
+
+**Verificação executada**
+- `tsc --noEmit` sem erros no backend e no frontend.
+- `npm test` no backend: 75/75 (novos testes de ocupação, sequência/recorde).
+- `npm run build` do frontend concluído.
+- Migration aplicada no banco local.
+- Roteiro de API contra o servidor local: 28/28 verificações (capacidade, bloqueio `CLASS_FULL`, lista de espera com posição, aviso ao abrir vaga, experimentais criar/editar/converter/duplicidade, ficha com calendário/recorde/por turma, relatório de ocupação + CSV + período inválido, promoção com responsável vinculado) e limpeza dos dados de teste.
+- Não houve verificação visual no navegador (novas telas `/trials`, `/reports`, calendário na ficha e modal de turma) — conferir na interface.
+
+### 12.2 Próximos itens (Etapa 5)
+
+| Ordem | Item | Feature | Prioridade |
+|---|---|---|---|
+| 1 | 5.12 | Mural de graduação | P2 |
+| 2 | 5.13 | Certificado de graduação em PDF | P2 |
+| 3 | 5.14 | Simulador de progressão | P2 |
+| 4 | 5.8 | Ponto do instrutor | P3 |
+
+Depois da Etapa 5: Etapa 6 (financeiro, comunicação e engajamento) e Etapa 7 (relatórios, inteligência e expansão).

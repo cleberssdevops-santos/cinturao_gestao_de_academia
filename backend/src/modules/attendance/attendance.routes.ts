@@ -6,6 +6,15 @@ import { uuidParamsSchema } from '../../utils/schemas';
 import { formatLocalDate, toDateOnly } from '../../utils/date';
 import { recordAudit } from '../../utils/audit';
 import { toCsv } from '../../utils/csv';
+import {
+  WEEKDAY_LONG,
+  classRunsOnDate,
+  formatWeekDays,
+  parseTimeToMinutes,
+  resolveClassWeekDays,
+  weekdayOfDate,
+} from '../../utils/weekdays';
+import { extractAthleteIdFromQr } from '../../utils/qr';
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -21,7 +30,24 @@ const checkInBodySchema = z.object({
   classGroupId: z.string().uuid('Selecione uma turma válida'),
   athleteIds: z.array(z.string().uuid()).min(1, 'Selecione pelo menos um atleta'),
   checkInDate: z.string().regex(dateRegex, 'Data inválida').optional(),
+  force: z.boolean().optional(),
 });
+
+const qrCheckInBodySchema = z.object({
+  code: z.string().trim().min(1, 'Informe o código do QR Code'),
+  classGroupId: z.string().uuid('ID da turma inválido').optional(),
+  date: z.string().regex(dateRegex, 'Data inválida').optional(),
+  force: z.boolean().optional(),
+});
+
+function dayMismatchMessage(
+  classGroup: { name: string; weekDays: number[]; daysOfWeek: string },
+  dateStr: string
+): string {
+  const days = resolveClassWeekDays(classGroup);
+  const weekday = WEEKDAY_LONG[weekdayOfDate(dateStr)];
+  return `A turma "${classGroup.name}" não acontece em ${weekday} (dias: ${formatWeekDays(days)}).`;
+}
 
 export async function attendanceRoutes(app: FastifyInstance) {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
@@ -168,7 +194,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
     },
     async (request, reply) => {
       const { tenantId, sub: userId } = request.user;
-      const { classGroupId, athleteIds, checkInDate } = request.body;
+      const { classGroupId, athleteIds, checkInDate, force } = request.body;
 
       const classGroup = await prisma.classGroup.findFirst({
         where: { id: classGroupId, tenantId, isActive: true, deletedAt: null },
@@ -178,6 +204,18 @@ export async function attendanceRoutes(app: FastifyInstance) {
           statusCode: 404,
           error: 'Not Found',
           message: 'Turma não encontrada ou inativa nesta unidade',
+        });
+      }
+
+      const dateObj = toDateOnly(checkInDate);
+      const dateStr = dateObj.toISOString().slice(0, 10);
+
+      if (!force && !classRunsOnDate(classGroup, dateStr)) {
+        return reply.status(400).send({
+          statusCode: 400,
+          error: 'Bad Request',
+          code: 'CLASS_DAY_MISMATCH',
+          message: dayMismatchMessage(classGroup, dateStr),
         });
       }
 
@@ -198,7 +236,6 @@ export async function attendanceRoutes(app: FastifyInstance) {
         });
       }
 
-      const dateObj = toDateOnly(checkInDate);
       const result = await prisma.attendance.createMany({
         data: validAthletes.map((a) => ({
           tenantId,
@@ -216,9 +253,10 @@ export async function attendanceRoutes(app: FastifyInstance) {
         entityId: classGroupId,
         metadata: {
           classGroupId,
-          checkInDate: dateObj.toISOString().slice(0, 10),
+          checkInDate: dateStr,
           athleteIds: validAthletes.map((a) => a.id),
           createdCount: result.count,
+          forced: Boolean(force),
         },
       });
 
@@ -232,6 +270,240 @@ export async function attendanceRoutes(app: FastifyInstance) {
             ? 'Presença registrada com sucesso'
             : `${result.count} presença(s) registrada(s) com sucesso`,
         createdCount: result.count,
+        healthWarnings,
+      });
+    }
+  );
+
+  // POST /api/attendance/qr-check-in - Check-in pelo QR Code do cartão do aluno (quiosque)
+  typedApp.post(
+    '/qr-check-in',
+    {
+      preHandler: [
+        app.authenticate,
+        app.verifyTenantAccess,
+        app.requireRoles(['SUPER_ADMIN', 'TENANT_ADMIN', 'MANAGER']),
+      ],
+      schema: { body: qrCheckInBodySchema },
+    },
+    async (request, reply) => {
+      const { tenantId, sub: userId } = request.user;
+      const { code, classGroupId, date, force } = request.body;
+
+      const athleteId = extractAthleteIdFromQr(code);
+      if (!athleteId) {
+        return reply.status(400).send({
+          statusCode: 400,
+          error: 'Bad Request',
+          code: 'INVALID_QR_CODE',
+          message: 'QR Code inválido. Use o cartão do aluno gerado pelo sistema.',
+        });
+      }
+
+      const athlete = await prisma.athlete.findFirst({
+        where: { id: athleteId, tenantId, deletedAt: null },
+        select: {
+          id: true,
+          fullName: true,
+          nickname: true,
+          photoUrl: true,
+          belt: true,
+          stripes: true,
+          status: true,
+          healthNotes: true,
+        },
+      });
+      if (!athlete) {
+        return reply.status(404).send({
+          statusCode: 404,
+          error: 'Not Found',
+          code: 'ATHLETE_NOT_FOUND',
+          message: 'Aluno não encontrado nesta unidade.',
+        });
+      }
+      if (athlete.status !== 'ACTIVE') {
+        return reply.status(400).send({
+          statusCode: 400,
+          error: 'Bad Request',
+          code: 'ATHLETE_INACTIVE',
+          message: `${athlete.fullName} não está ativo (situação: ${athlete.status}).`,
+        });
+      }
+
+      const dateObj = toDateOnly(date);
+      const dateStr = dateObj.toISOString().slice(0, 10);
+
+      let classGroup: {
+        id: string;
+        name: string;
+        startTime: string;
+        endTime: string;
+        instructorName: string | null;
+        weekDays: number[];
+        daysOfWeek: string;
+      } | null = null;
+
+      if (classGroupId) {
+        classGroup = await prisma.classGroup.findFirst({
+          where: { id: classGroupId, tenantId, isActive: true, deletedAt: null },
+          select: {
+            id: true,
+            name: true,
+            startTime: true,
+            endTime: true,
+            instructorName: true,
+            weekDays: true,
+            daysOfWeek: true,
+          },
+        });
+        if (!classGroup) {
+          return reply.status(404).send({
+            statusCode: 404,
+            error: 'Not Found',
+            code: 'CLASS_NOT_FOUND',
+            message: 'Turma não encontrada ou inativa nesta unidade.',
+          });
+        }
+
+        const enrollment = await prisma.classEnrollment.findUnique({
+          where: { athleteId_classGroupId: { athleteId, classGroupId } },
+          select: { id: true },
+        });
+        if (!enrollment) {
+          return reply.status(400).send({
+            statusCode: 400,
+            error: 'Bad Request',
+            code: 'NOT_ENROLLED',
+            message: `${athlete.fullName} não está vinculado à turma "${classGroup.name}".`,
+          });
+        }
+
+        if (!force && !classRunsOnDate(classGroup, dateStr)) {
+          return reply.status(400).send({
+            statusCode: 400,
+            error: 'Bad Request',
+            code: 'CLASS_DAY_MISMATCH',
+            message: dayMismatchMessage(classGroup, dateStr),
+          });
+        }
+      } else {
+        const enrollments = await prisma.classEnrollment.findMany({
+          where: {
+            tenantId,
+            athleteId,
+            classGroup: { isActive: true, deletedAt: null },
+          },
+          select: {
+            classGroup: {
+              select: {
+                id: true,
+                name: true,
+                startTime: true,
+                endTime: true,
+                instructorName: true,
+                weekDays: true,
+                daysOfWeek: true,
+              },
+            },
+          },
+        });
+
+        const todayClasses = enrollments
+          .map((e) => e.classGroup)
+          .filter((c) => classRunsOnDate(c, dateStr));
+
+        if (todayClasses.length === 0) {
+          return reply.status(400).send({
+            statusCode: 400,
+            error: 'Bad Request',
+            code: 'NO_CLASS_TODAY',
+            message: `${athlete.fullName} não está vinculado a nenhuma turma que acontece em ${WEEKDAY_LONG[weekdayOfDate(dateStr)]}.`,
+          });
+        }
+
+        if (todayClasses.length === 1) {
+          classGroup = todayClasses[0];
+        } else {
+          // Mais de uma turma hoje: escolhe a mais próxima do horário atual
+          const now = new Date();
+          const nowMinutes = now.getHours() * 60 + now.getMinutes();
+          classGroup = [...todayClasses].sort(
+            (a, b) =>
+              Math.abs(parseTimeToMinutes(a.startTime) - nowMinutes) -
+              Math.abs(parseTimeToMinutes(b.startTime) - nowMinutes)
+          )[0];
+        }
+      }
+
+      const existing = await prisma.attendance.findUnique({
+        where: {
+          athleteId_classGroupId_checkInDate: {
+            athleteId,
+            classGroupId: classGroup.id,
+            checkInDate: dateObj,
+          },
+        },
+        select: { id: true },
+      });
+      if (existing) {
+        return reply.status(409).send({
+          statusCode: 409,
+          error: 'Conflict',
+          code: 'ALREADY_CHECKED_IN',
+          message: `Presença de ${athlete.fullName} já registrada em "${classGroup.name}" nesta data.`,
+        });
+      }
+
+      const attendance = await prisma.attendance.create({
+        data: {
+          tenantId,
+          athleteId,
+          classGroupId: classGroup.id,
+          checkInDate: dateObj,
+          registeredById: userId,
+        },
+        select: { id: true, checkInDate: true, createdAt: true },
+      });
+
+      await recordAudit(request, {
+        action: 'attendance.qr_check_in',
+        entity: 'Attendance',
+        entityId: attendance.id,
+        metadata: {
+          athleteId,
+          classGroupId: classGroup.id,
+          checkInDate: dateStr,
+          forced: Boolean(force),
+        },
+      });
+
+      const healthWarnings =
+        athlete.healthNotes && athlete.healthNotes.trim().length > 0
+          ? [{ athleteId: athlete.id, fullName: athlete.fullName, healthNotes: athlete.healthNotes }]
+          : [];
+
+      return reply.status(201).send({
+        message: `Presença registrada: ${athlete.fullName}`,
+        athlete: {
+          id: athlete.id,
+          fullName: athlete.fullName,
+          nickname: athlete.nickname,
+          photoUrl: athlete.photoUrl,
+          belt: athlete.belt,
+          stripes: athlete.stripes,
+        },
+        classGroup: {
+          id: classGroup.id,
+          name: classGroup.name,
+          startTime: classGroup.startTime,
+          endTime: classGroup.endTime,
+          instructorName: classGroup.instructorName,
+        },
+        attendance: {
+          id: attendance.id,
+          checkInDate: attendance.checkInDate,
+          createdAt: attendance.createdAt,
+        },
         healthWarnings,
       });
     }

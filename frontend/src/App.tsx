@@ -10,8 +10,12 @@ import { Dashboard } from '@/pages/Dashboard';
 import { Athletes } from '@/pages/Athletes';
 import { AthleteDetail } from '@/pages/AthleteDetail';
 import { Classes } from '@/pages/Classes';
+import { Schedule } from '@/pages/Schedule';
 import { CheckIn } from '@/pages/CheckIn';
+import { Kiosk } from '@/pages/Kiosk';
 import { Graduations } from '@/pages/Graduations';
+import { Trials } from '@/pages/Trials';
+import { Reports } from '@/pages/Reports';
 import { Users } from '@/pages/Users';
 import { Tenants } from '@/pages/Tenants';
 import { Branding } from '@/pages/Branding';
@@ -77,6 +81,14 @@ export function App() {
             }
           />
           <Route
+            path="/schedule"
+            element={
+              <ProtectedRoute>
+                <Schedule />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/check-in"
             element={
               <ProtectedRoute>
@@ -85,10 +97,34 @@ export function App() {
             }
           />
           <Route
+            path="/kiosk"
+            element={
+              <ProtectedRoute>
+                <Kiosk />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/graduations"
             element={
               <ProtectedRoute>
                 <Graduations />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/trials"
+            element={
+              <ProtectedRoute>
+                <Trials />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports"
+            element={
+              <ProtectedRoute>
+                <Reports />
               </ProtectedRoute>
             }
           />

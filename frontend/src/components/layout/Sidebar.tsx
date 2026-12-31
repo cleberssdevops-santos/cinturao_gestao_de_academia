@@ -2,15 +2,19 @@ import { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Award,
+  BarChart3,
   Building2,
   CalendarClock,
+  CalendarDays,
   CheckSquare,
   ChevronsLeft,
   ChevronsRight,
   LayoutDashboard,
   Palette,
   PanelLeftClose,
+  QrCode,
   ShieldCheck,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -45,8 +49,12 @@ export function Sidebar({
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/athletes', label: 'Atletas', icon: Users },
     { to: '/check-in', label: 'Check-in', icon: CheckSquare },
+    { to: '/kiosk', label: 'Quiosque', icon: QrCode },
     { to: '/classes', label: 'Turmas', icon: CalendarClock },
+    { to: '/schedule', label: 'Grade semanal', icon: CalendarDays },
+    { to: '/trials', label: 'Aulas experimentais', icon: UserPlus },
     { to: '/graduations', label: 'Graduações', icon: Award },
+    { to: '/reports', label: 'Relatórios', icon: BarChart3 },
   ];
 
   const adminItems = [

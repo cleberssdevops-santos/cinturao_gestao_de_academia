@@ -37,6 +37,15 @@ const optionalDate = z
   .refine((val) => val === '' || !Number.isNaN(Date.parse(val)), 'Data inválida')
   .optional()
   .or(z.literal(''));
+const optionalScore = z
+  .preprocess(
+    (value) => (value === '' || value === null ? null : value),
+    z.union([
+      z.null(),
+      z.coerce.number().int().min(0, 'Nota mínima 0').max(10, 'Nota máxima 10'),
+    ])
+  )
+  .optional();
 
 export const listAthletesQuerySchema = z.object({
   search: z.string().trim().optional(),
@@ -67,6 +76,9 @@ export const createAthleteBodySchema = z.object({
   status: athleteStatusEnum.default('ACTIVE'),
   medicalClearance: z.boolean().default(false),
   healthNotes: optionalText,
+  technicalEvaluation: optionalScore,
+  behaviorEvaluation: optionalScore,
+  competitionResults: optionalText,
   notes: optionalText,
   classGroupIds: z.array(z.string().uuid('ID de turma inválido')).optional(),
 });
@@ -92,6 +104,9 @@ export const updateAthleteBodySchema = z.object({
   status: athleteStatusEnum.optional(),
   medicalClearance: z.boolean().optional(),
   healthNotes: optionalText,
+  technicalEvaluation: optionalScore,
+  behaviorEvaluation: optionalScore,
+  competitionResults: optionalText,
   notes: optionalText,
   classGroupIds: z.array(z.string().uuid('ID de turma inválido')).optional(),
 });

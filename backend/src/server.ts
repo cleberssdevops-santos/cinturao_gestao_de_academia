@@ -11,6 +11,8 @@ import { athleteRoutes } from './modules/athletes/athletes.routes';
 import { classRoutes } from './modules/classes/classes.routes';
 import { attendanceRoutes } from './modules/attendance/attendance.routes';
 import { graduationRoutes } from './modules/graduations/graduations.routes';
+import { trialRoutes } from './modules/trials/trials.routes';
+import { reportRoutes } from './modules/reports/reports.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
 import corsPlugin from './plugins/cors';
 import cookiePlugin from './plugins/cookie';
@@ -116,6 +118,8 @@ async function main() {
   await app.register(classRoutes, { prefix: '/api/classes' });
   await app.register(attendanceRoutes, { prefix: '/api/attendance' });
   await app.register(graduationRoutes, { prefix: '/api/graduations' });
+  await app.register(trialRoutes, { prefix: '/api/trials' });
+  await app.register(reportRoutes, { prefix: '/api/reports' });
   await app.register(auditRoutes, { prefix: '/api/audit' });
 
   app.setNotFoundHandler((request, reply) => {

@@ -6,6 +6,7 @@ import { uuidParamsSchema } from '../../utils/schemas';
 import { recordAudit } from '../../utils/audit';
 import { toCsv } from '../../utils/csv';
 import { formatLocalDate, toDateOnly } from '../../utils/date';
+import { computeStreaks } from '../../utils/streak';
 import {
   DOCUMENT_MIME_TYPES,
   IMAGE_MIME_TYPES,
@@ -742,7 +743,7 @@ export async function athleteRoutes(app: FastifyInstance) {
         });
       }
 
-      const [attendances, totalClasses, beltHistory, last30, recentAttendances] = await Promise.all([
+      const [attendances, totalClasses, beltHistory, last30, recentAttendances, attendanceByClassGroups] = await Promise.all([
         prisma.attendance.findMany({
           where: { tenantId, athleteId: id },
           select: { checkInDate: true },
@@ -752,6 +753,7 @@ export async function athleteRoutes(app: FastifyInstance) {
         prisma.beltHistory.findMany({
           where: { tenantId, athleteId: id },
           orderBy: { promotedAt: 'desc' },
+          include: { promotedByUser: { select: { id: true, name: true } } },
         }),
         prisma.attendance.count({
           where: {
@@ -768,33 +770,35 @@ export async function athleteRoutes(app: FastifyInstance) {
           orderBy: [{ checkInDate: 'desc' }, { createdAt: 'desc' }],
           take: 10,
         }),
+        prisma.attendance.groupBy({
+          by: ['classGroupId'],
+          where: { tenantId, athleteId: id },
+          _count: { _all: true },
+        }),
       ]);
 
-      // Sequência atual de dias distintos treinados (considerando dias consecutivos ou com folga de fim de semana)
+      // Dias distintos treinados (ordem decrescente) para calendário e sequência
       const distinctDays = Array.from(
         new Set(attendances.map((a) => a.checkInDate.toISOString().slice(0, 10)))
       ).sort((a, b) => (a < b ? 1 : -1));
 
-      let streak = 0;
-      if (distinctDays.length > 0) {
-        const today = toDateOnly();
-        const last = new Date(`${distinctDays[0]}T00:00:00.000Z`);
-        const diffFromToday = Math.floor((today.getTime() - last.getTime()) / (24 * 60 * 60 * 1000));
-        if (diffFromToday <= 7) {
-          streak = 1;
-          let previous = last;
-          for (let i = 1; i < distinctDays.length; i += 1) {
-            const current = new Date(`${distinctDays[i]}T00:00:00.000Z`);
-            const gap = Math.floor((previous.getTime() - current.getTime()) / (24 * 60 * 60 * 1000));
-            if (gap <= 4) {
-              streak += 1;
-              previous = current;
-            } else {
-              break;
-            }
-          }
-        }
-      }
+      const { current: streak, best: bestStreak } = computeStreaks(
+        distinctDays,
+        formatLocalDate()
+      );
+
+      const classNames = await prisma.classGroup.findMany({
+        where: { tenantId, id: { in: attendanceByClassGroups.map((g) => g.classGroupId) } },
+        select: { id: true, name: true },
+      });
+      const classNameMap = new Map(classNames.map((c) => [c.id, c.name]));
+      const attendanceByClass = attendanceByClassGroups
+        .map((g) => ({
+          classGroupId: g.classGroupId,
+          name: classNameMap.get(g.classGroupId) || 'Turma removida',
+          count: g._count._all,
+        }))
+        .sort((a, b) => b.count - a.count);
 
       const { classEnrollments, documents, ...rest } = athlete;
       const { medicalStatus, medicalExpiresAt } = computeMedicalStatus(
@@ -813,8 +817,11 @@ export async function athleteRoutes(app: FastifyInstance) {
           totalClasses,
           classesLast30Days: last30,
           streak,
+          bestStreak,
           lastCheckInAt: recentAttendances[0]?.checkInDate ?? null,
         },
+        attendanceDays: [...distinctDays].reverse(),
+        attendanceByClass,
         recentAttendances: recentAttendances.map((a) => ({
           id: a.id,
           checkInDate: a.checkInDate,
@@ -1135,6 +1142,9 @@ export async function athleteRoutes(app: FastifyInstance) {
           status: body.status,
           medicalClearance: body.medicalClearance,
           healthNotes: cleanOptional(body.healthNotes),
+          technicalEvaluation: body.technicalEvaluation ?? null,
+          behaviorEvaluation: body.behaviorEvaluation ?? null,
+          competitionResults: cleanOptional(body.competitionResults),
           notes: cleanOptional(body.notes),
           ...(classGroupIds.length > 0
             ? {
@@ -1272,6 +1282,15 @@ export async function athleteRoutes(app: FastifyInstance) {
             : {}),
           ...(body.healthNotes !== undefined
             ? { healthNotes: cleanOptional(body.healthNotes) }
+            : {}),
+          ...(body.technicalEvaluation !== undefined
+            ? { technicalEvaluation: body.technicalEvaluation }
+            : {}),
+          ...(body.behaviorEvaluation !== undefined
+            ? { behaviorEvaluation: body.behaviorEvaluation }
+            : {}),
+          ...(body.competitionResults !== undefined
+            ? { competitionResults: cleanOptional(body.competitionResults) }
             : {}),
           ...(body.notes !== undefined ? { notes: cleanOptional(body.notes) } : {}),
         },

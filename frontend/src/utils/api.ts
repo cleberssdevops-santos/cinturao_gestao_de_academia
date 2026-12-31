@@ -2,11 +2,13 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3334';
 
 export class ApiError extends Error {
   statusCode: number;
+  code?: string;
 
-  constructor(message: string, statusCode: number) {
+  constructor(message: string, statusCode: number, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.statusCode = statusCode;
+    this.code = code;
   }
 }
 
@@ -20,12 +22,15 @@ export function getAccessToken(): string | null {
   return accessTokenMemory;
 }
 
-async function parseErrorMessage(response: Response): Promise<string> {
+async function parseError(response: Response): Promise<{ message: string; code?: string }> {
   try {
     const data = await response.json();
-    return data?.message || 'Ocorreu um erro inesperado na requisição.';
+    return {
+      message: data?.message || 'Ocorreu um erro inesperado na requisição.',
+      code: typeof data?.code === 'string' ? data.code : undefined,
+    };
   } catch {
-    return 'Não foi possível comunicar com o servidor.';
+    return { message: 'Não foi possível comunicar com o servidor.' };
   }
 }
 
@@ -56,8 +61,8 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
-    const message = await parseErrorMessage(response);
-    throw new ApiError(message, response.status);
+    const { message, code } = await parseError(response);
+    throw new ApiError(message, response.status, code);
   }
 
   if (response.status === 204) {
@@ -82,8 +87,8 @@ export async function downloadFile(path: string, fallbackFilename: string): Prom
   });
 
   if (!response.ok) {
-    const message = await parseErrorMessage(response);
-    throw new ApiError(message, response.status);
+    const { message, code } = await parseError(response);
+    throw new ApiError(message, response.status, code);
   }
 
   const disposition = response.headers.get('Content-Disposition') || '';

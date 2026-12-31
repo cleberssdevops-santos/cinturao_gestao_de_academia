@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Award,
+  Check,
   CheckCircle2,
   History,
   Loader2,
   Settings2,
+  SlidersHorizontal,
   Sparkles,
   TrendingUp,
   X,
@@ -18,10 +20,37 @@ import type {
   AthleteHistoryResponse,
   Belt,
   GraduationCandidate,
+  GraduationCriterion,
+  GraduationRule,
+  GraduationRulesResponse,
   GraduationsResponse,
 } from '@/types';
 import { BELT_CONFIG, BELT_ORDER, formatDateBR } from '@/utils/belt';
 import { todayLocalISO } from '@/utils/date';
+
+const AGE_GROUP_LABEL: Record<string, string> = {
+  CHILD: 'Infantil',
+  ADULT: 'Adulto',
+};
+
+function CriteriaChips({ criteria }: { criteria: GraduationCriterion[] }) {
+  return (
+    <div className="mt-3 flex flex-wrap gap-1.5">
+      {criteria.map((cr) => (
+        <span
+          key={cr.key}
+          title={cr.reason || `${cr.current} (meta: ${cr.target})`}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+            cr.met ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+          }`}
+        >
+          {cr.met ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+          {cr.label}: {cr.current}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 function getNextPromotion(belt: Belt, stripes: number): { belt: Belt; stripes: number } {
   if (stripes < 4) {
@@ -51,6 +80,13 @@ export function Graduations() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [targetClasses, setTargetClasses] = useState('30');
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // Rules modal (por faixa e faixa etária)
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [rules, setRules] = useState<GraduationRule[]>([]);
+  const [defaultClassesPerStripe, setDefaultClassesPerStripe] = useState(30);
+  const [loadingRules, setLoadingRules] = useState(false);
+  const [savingRules, setSavingRules] = useState(false);
 
   // Promote modal
   const [promoting, setPromoting] = useState<GraduationCandidate | null>(null);
@@ -155,6 +191,53 @@ export function Graduations() {
     }
   };
 
+  const handleOpenRules = async () => {
+    setLoadingRules(true);
+    setRulesOpen(true);
+    try {
+      const res = await apiRequest<GraduationRulesResponse>('/api/graduations/rules');
+      setRules(res.rules);
+      setDefaultClassesPerStripe(res.defaultClassesPerStripe);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Erro ao carregar regras.');
+      setRulesOpen(false);
+    } finally {
+      setLoadingRules(false);
+    }
+  };
+
+  const updateRule = (index: number, patch: Partial<GraduationRule>) => {
+    setRules((prev) => prev.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+  };
+
+  const handleSaveRules = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingRules(true);
+    try {
+      await apiRequest('/api/graduations/rules', {
+        method: 'PUT',
+        body: JSON.stringify({
+          rules: rules.map((r) => ({
+            belt: r.belt,
+            ageGroup: r.ageGroup,
+            classesPerStripe: Number(r.classesPerStripe) || 1,
+            minMonthsInBelt: Number(r.minMonthsInBelt) || 0,
+            minTechnicalScore: r.minTechnicalScore,
+            minBehaviorScore: r.minBehaviorScore,
+            requireCompetition: Boolean(r.requireCompetition),
+          })),
+        }),
+      });
+      toast.success('Regras de graduação atualizadas.');
+      setRulesOpen(false);
+      await loadGraduations();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Erro ao salvar regras.');
+    } finally {
+      setSavingRules(false);
+    }
+  };
+
   const visibleCandidates =
     filterMode === 'ELIGIBLE'
       ? data.candidates.filter((c) => c.isEligible)
@@ -197,7 +280,7 @@ export function Graduations() {
           <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-kp-black p-5 text-white shadow-sm">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400">
-                Meta p/ grau
+                Meta padrão p/ grau
               </p>
               <p className="mt-2 text-3xl font-extrabold">
                 {data.classesPerStripe}
@@ -205,14 +288,26 @@ export function Graduations() {
               </p>
             </div>
             {canEditSettings && (
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="rounded-xl border border-white/15 bg-white/10 p-2.5 text-white transition-colors hover:bg-kp-red"
-                title="Ajustar meta de aulas"
-              >
-                <Settings2 className="h-4 w-4" />
-              </button>
+              <div className="flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleOpenRules}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-kp-red"
+                  title="Regras por faixa e faixa etária"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Regras
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-kp-red"
+                  title="Ajustar meta padrão de aulas"
+                >
+                  <Settings2 className="h-3.5 w-3.5" />
+                  Meta
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -284,8 +379,11 @@ export function Graduations() {
                       <p className="truncate text-sm font-bold text-slate-900">
                         {c.athlete.fullName}
                       </p>
-                      <div className="mt-1">
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
                         <BeltBadge belt={c.athlete.belt} stripes={c.athlete.stripes} />
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                          {AGE_GROUP_LABEL[c.ageGroup] || c.ageGroup}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -322,6 +420,23 @@ export function Graduations() {
                     {c.lastPromotionAt ? formatDateBR(c.lastPromotionAt) : '—'}
                   </p>
                 </div>
+
+                {/* Critérios da regra (faixa + faixa etária) */}
+                {c.criteria && c.criteria.length > 0 && (
+                  <div className="mt-3">
+                    <CriteriaChips criteria={c.criteria} />
+                    {!c.isEligible && c.criteria.some((cr) => cr.required && !cr.met) && (
+                      <p className="mt-2 text-[11px] font-medium text-amber-700">
+                        Falta:{' '}
+                        {c.criteria
+                          .filter((cr) => cr.required && !cr.met)
+                          .map((cr) => cr.reason)
+                          .filter(Boolean)
+                          .join(' ')}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {/* Actions */}
                 <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
@@ -513,6 +628,26 @@ export function Graduations() {
                     </div>
                   </div>
 
+                  {historyData.criteria && historyData.criteria.length > 0 && (
+                    <div>
+                      <p className="mb-1.5 text-xs font-semibold text-slate-600">
+                        Critérios · {AGE_GROUP_LABEL[historyData.ageGroup] || historyData.ageGroup} ·
+                        faixa {BELT_CONFIG[historyData.athlete.belt].label}
+                      </p>
+                      <CriteriaChips criteria={historyData.criteria} />
+                      {!historyData.isEligible && (
+                        <p className="mt-2 text-[11px] font-medium text-amber-700">
+                          Falta:{' '}
+                          {historyData.criteria
+                            .filter((cr) => cr.required && !cr.met)
+                            .map((cr) => cr.reason)
+                            .filter(Boolean)
+                            .join(' ')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {historyData.history.length === 0 ? (
                     <p className="py-6 text-center text-sm text-slate-500">
                       Nenhuma promoção registrada ainda na linha do tempo.
@@ -530,8 +665,14 @@ export function Graduations() {
                               </span>
                             </div>
                             <p className="mt-2 text-xs text-slate-600">
-                              Por: <strong>{item.promotedBy || '—'}</strong> ·{' '}
-                              {item.classesCountAtPromotion} aula(s) no momento
+                              Por:{' '}
+                              <strong>{item.promotedByUser?.name || item.promotedBy || '—'}</strong>
+                              {item.promotedByUser && (
+                                <span className="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                                  usuário vinculado
+                                </span>
+                              )}{' '}
+                              · {item.classesCountAtPromotion} aula(s) no momento
                             </p>
                             {item.notes && (
                               <p className="mt-1 text-xs italic text-slate-500">
@@ -546,6 +687,187 @@ export function Graduations() {
                 </>
               ) : null}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rules Modal */}
+      {rulesOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={savingRules ? undefined : () => setRulesOpen(false)}
+          />
+          <div className="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 bg-kp-black px-6 py-4 text-white">
+              <div>
+                <h2 className="text-lg font-bold">Regras de graduação</h2>
+                <p className="text-xs text-neutral-400">
+                  Metas e critérios por faixa e faixa etária (infantil até 15 anos · adulto 16+)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRulesOpen(false)}
+                className="rounded-lg p-1.5 text-neutral-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {loadingRules ? (
+              <div className="flex items-center justify-center gap-2 px-6 py-12 text-sm text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Carregando regras...
+              </div>
+            ) : (
+              <form onSubmit={handleSaveRules} className="flex min-h-0 flex-1 flex-col">
+                <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+                  <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                    Regras não configuradas usam a meta padrão da unidade (
+                    <strong>{defaultClassesPerStripe} aulas</strong>). Notas de avaliação vão de 0 a
+                    10; deixe em branco para não exigir.
+                  </p>
+
+                  {(['CHILD', 'ADULT'] as const).map((group) => (
+                    <div key={group}>
+                      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+                        {group === 'CHILD'
+                          ? 'Faixas infantis (branca, cinza, amarela, laranja, verde)'
+                          : 'Faixas adultas (branca, azul, roxa, marrom, preta)'}
+                      </p>
+                      <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                        <table className="w-full min-w-[760px] text-left text-xs">
+                          <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                            <tr>
+                              <th className="px-3 py-2">Faixa</th>
+                              <th className="px-3 py-2">Aulas/grau</th>
+                              <th className="px-3 py-2">Tempo mín. (meses)</th>
+                              <th className="px-3 py-2">Nota técnica mín.</th>
+                              <th className="px-3 py-2">Comportamento mín.</th>
+                              <th className="px-3 py-2">Exigir competição</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rules.map((rule, index) => {
+                              if (rule.ageGroup !== group) return null;
+                              return (
+                                <tr key={`${rule.belt}-${rule.ageGroup}`} className="border-t border-slate-100">
+                                  <td className="px-3 py-2 font-semibold text-slate-800">
+                                    {BELT_CONFIG[rule.belt].label}
+                                    {rule.configured === false && (
+                                      <span className="ml-1 text-[10px] font-normal text-slate-400">
+                                        (padrão)
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      max={500}
+                                      value={rule.classesPerStripe}
+                                      onChange={(e) =>
+                                        updateRule(index, {
+                                          classesPerStripe: Number(e.target.value),
+                                        })
+                                      }
+                                      className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs focus:border-kp-red focus:bg-white focus:outline-none"
+                                    />
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={240}
+                                      value={rule.minMonthsInBelt}
+                                      onChange={(e) =>
+                                        updateRule(index, {
+                                          minMonthsInBelt: Number(e.target.value),
+                                        })
+                                      }
+                                      className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs focus:border-kp-red focus:bg-white focus:outline-none"
+                                    />
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    <select
+                                      value={rule.minTechnicalScore ?? ''}
+                                      onChange={(e) =>
+                                        updateRule(index, {
+                                          minTechnicalScore:
+                                            e.target.value === '' ? null : Number(e.target.value),
+                                        })
+                                      }
+                                      className="w-24 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs focus:border-kp-red focus:bg-white focus:outline-none"
+                                    >
+                                      <option value="">Não exigir</option>
+                                      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                                        <option key={n} value={n}>
+                                          {n}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    <select
+                                      value={rule.minBehaviorScore ?? ''}
+                                      onChange={(e) =>
+                                        updateRule(index, {
+                                          minBehaviorScore:
+                                            e.target.value === '' ? null : Number(e.target.value),
+                                        })
+                                      }
+                                      className="w-24 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs focus:border-kp-red focus:bg-white focus:outline-none"
+                                    >
+                                      <option value="">Não exigir</option>
+                                      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                                        <option key={n} value={n}>
+                                          {n}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={rule.requireCompetition}
+                                      onChange={(e) =>
+                                        updateRule(index, {
+                                          requireCompetition: e.target.checked,
+                                        })
+                                      }
+                                      className="h-4 w-4 rounded border-slate-300 text-kp-red focus:ring-kp-red"
+                                    />
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 px-6 py-4">
+                  <button
+                    type="button"
+                    onClick={() => setRulesOpen(false)}
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingRules}
+                    className="inline-flex items-center gap-2 rounded-xl bg-kp-red px-5 py-2 text-sm font-semibold text-white hover:bg-kp-red-dark disabled:opacity-60"
+                  >
+                    {savingRules && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Salvar regras
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

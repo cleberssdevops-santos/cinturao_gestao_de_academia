@@ -56,6 +56,23 @@ const athleteFormSchema = z.object({
   status: z.enum(['ACTIVE', 'INACTIVE', 'FROZEN']),
   medicalClearance: z.boolean(),
   healthNotes: z.string().trim().optional(),
+  technicalEvaluation: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === '' || (/^\d+$/.test(value) && Number(value) >= 0 && Number(value) <= 10),
+      'Nota deve ser um número inteiro de 0 a 10'
+    )
+    .optional(),
+  behaviorEvaluation: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === '' || (/^\d+$/.test(value) && Number(value) >= 0 && Number(value) <= 10),
+      'Nota deve ser um número inteiro de 0 a 10'
+    )
+    .optional(),
+  competitionResults: z.string().trim().optional(),
   notes: z.string().trim().optional(),
   classGroupIds: z.array(z.string()),
 });
@@ -109,6 +126,9 @@ export function AthleteModal({ open, athlete, onClose, onSubmit }: AthleteModalP
       status: 'ACTIVE',
       medicalClearance: false,
       healthNotes: '',
+      technicalEvaluation: '',
+      behaviorEvaluation: '',
+      competitionResults: '',
       notes: '',
       classGroupIds: [],
     },
@@ -147,6 +167,15 @@ export function AthleteModal({ open, athlete, onClose, onSubmit }: AthleteModalP
         status: athlete.status,
         medicalClearance: athlete.medicalClearance,
         healthNotes: athlete.healthNotes || '',
+        technicalEvaluation:
+          athlete.technicalEvaluation !== null && athlete.technicalEvaluation !== undefined
+            ? String(athlete.technicalEvaluation)
+            : '',
+        behaviorEvaluation:
+          athlete.behaviorEvaluation !== null && athlete.behaviorEvaluation !== undefined
+            ? String(athlete.behaviorEvaluation)
+            : '',
+        competitionResults: athlete.competitionResults || '',
         notes: athlete.notes || '',
         classGroupIds: athlete.classGroups?.map((c) => c.id) ?? [],
       });
@@ -172,6 +201,9 @@ export function AthleteModal({ open, athlete, onClose, onSubmit }: AthleteModalP
         status: 'ACTIVE',
         medicalClearance: false,
         healthNotes: '',
+        technicalEvaluation: '',
+        behaviorEvaluation: '',
+        competitionResults: '',
         notes: '',
         classGroupIds: [],
       });
@@ -691,6 +723,70 @@ export function AthleteModal({ open, athlete, onClose, onSubmit }: AthleteModalP
                   />
                   <p className="mt-1 text-xs text-slate-500">
                     Quando preenchido, o sistema exibe um aviso no check-in e na ficha do atleta.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Avaliação e competição (critérios de graduação) */}
+            <section>
+              <h3 className="mb-3 border-b border-slate-100 pb-1.5 text-xs font-bold uppercase tracking-wider text-kp-red">
+                Avaliação & Competição
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass} htmlFor="technicalEvaluation">
+                    Avaliação técnica (0 a 10)
+                  </label>
+                  <input
+                    id="technicalEvaluation"
+                    type="number"
+                    min={0}
+                    max={10}
+                    step={1}
+                    placeholder="Ex.: 8"
+                    {...register('technicalEvaluation')}
+                    className={inputClass}
+                  />
+                  {errors.technicalEvaluation && (
+                    <p className="mt-1 text-xs font-medium text-kp-red">
+                      {errors.technicalEvaluation.message}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="behaviorEvaluation">
+                    Comportamento (0 a 10)
+                  </label>
+                  <input
+                    id="behaviorEvaluation"
+                    type="number"
+                    min={0}
+                    max={10}
+                    step={1}
+                    placeholder="Ex.: 9"
+                    {...register('behaviorEvaluation')}
+                    className={inputClass}
+                  />
+                  {errors.behaviorEvaluation && (
+                    <p className="mt-1 text-xs font-medium text-kp-red">
+                      {errors.behaviorEvaluation.message}
+                    </p>
+                  )}
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={labelClass} htmlFor="competitionResults">
+                    Resultados em competição
+                  </label>
+                  <textarea
+                    id="competitionResults"
+                    rows={2}
+                    placeholder="Ex.: 1º lugar no Open Kids 2026 (faixa cinza), 2º lugar no Estadual..."
+                    {...register('competitionResults')}
+                    className={inputClass}
+                  />
+                  <p className="mt-1 text-xs text-slate-500">
+                    Usado como critério de graduação quando a regra da faixa exigir competição.
                   </p>
                 </div>
               </div>

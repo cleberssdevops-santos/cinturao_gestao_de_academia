@@ -29,6 +29,7 @@ import { BeltBadge } from '@/components/ui/BeltBadge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { AthleteModal, type AthleteFormValues } from '@/components/athletes/AthleteModal';
 import { AthleteCardModal } from '@/components/athletes/AthleteCardModal';
+import { AttendanceCalendar } from '@/components/athletes/AttendanceCalendar';
 import { useAuth } from '@/context/AuthContext';
 import { apiRequest } from '@/utils/api';
 import type {
@@ -358,6 +359,8 @@ export function AthleteDetail() {
   }
 
   const { athlete, stats, recentAttendances, beltHistory, documents } = data;
+  const attendanceDays = data.attendanceDays || [];
+  const attendanceByClass = data.attendanceByClass || [];
   const statusCfg = STATUS_CONFIG[athlete.status];
   const medicalCfg = MEDICAL_STATUS_CONFIG[athlete.medicalStatus ?? 'PENDING'];
   const initials = athlete.fullName
@@ -516,7 +519,7 @@ export function AthleteDetail() {
         </div>
 
         {/* Indicadores */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Total de treinos
@@ -536,6 +539,16 @@ export function AthleteDetail() {
             </p>
             <p className="mt-1 text-2xl font-extrabold text-slate-900">
               {stats.streak}
+              <span className="ml-1 text-xs font-medium text-slate-400">treino(s)</span>
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <Flame className="h-3.5 w-3.5 text-amber-500" />
+              Recorde de sequência
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-slate-900">
+              {stats.bestStreak ?? 0}
               <span className="ml-1 text-xs font-medium text-slate-400">treino(s)</span>
             </p>
           </div>
@@ -580,6 +593,38 @@ export function AthleteDetail() {
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h2 className="mb-4 border-b border-slate-100 pb-2 text-xs font-bold uppercase tracking-wider text-kp-red">
+                Avaliação & Competição
+              </h2>
+              <dl className="grid gap-4 sm:grid-cols-2">
+                <InfoRow
+                  label="Avaliação técnica"
+                  value={
+                    athlete.technicalEvaluation !== null && athlete.technicalEvaluation !== undefined
+                      ? `${athlete.technicalEvaluation} / 10`
+                      : null
+                  }
+                />
+                <InfoRow
+                  label="Comportamento"
+                  value={
+                    athlete.behaviorEvaluation !== null && athlete.behaviorEvaluation !== undefined
+                      ? `${athlete.behaviorEvaluation} / 10`
+                      : null
+                  }
+                />
+              </dl>
+              {athlete.competitionResults && (
+                <div className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    Resultados em competição
+                  </p>
+                  <p className="mt-1 whitespace-pre-line">{athlete.competitionResults}</p>
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h2 className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-2 text-xs font-bold uppercase tracking-wider text-kp-red">
                 <History className="h-3.5 w-3.5" />
                 Histórico de graduação
@@ -595,9 +640,14 @@ export function AthleteDetail() {
                         {item.notes && (
                           <p className="mt-1 text-xs text-slate-500">{item.notes}</p>
                         )}
-                        {item.promotedBy && (
+                        {(item.promotedByUser?.name || item.promotedBy) && (
                           <p className="mt-0.5 text-xs text-slate-500">
-                            Responsável: {item.promotedBy}
+                            Responsável: {item.promotedByUser?.name || item.promotedBy}
+                            {item.promotedByUser && (
+                              <span className="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                                usuário vinculado
+                              </span>
+                            )}
                           </p>
                         )}
                       </div>
@@ -608,6 +658,48 @@ export function AthleteDetail() {
                   ))}
                 </ul>
               )}
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h2 className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-2 text-xs font-bold uppercase tracking-wider text-kp-red">
+                <CalendarDays className="h-3.5 w-3.5" />
+                Frequência
+              </h2>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <AttendanceCalendar days={attendanceDays} />
+                <div>
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    Treinos por turma
+                  </p>
+                  {attendanceByClass.length === 0 ? (
+                    <p className="text-sm text-slate-500">Nenhuma presença registrada ainda.</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {attendanceByClass.map((item) => {
+                        const max = attendanceByClass[0]?.count || 1;
+                        return (
+                          <li key={item.classGroupId}>
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="truncate font-medium text-slate-700">
+                                {item.name}
+                              </span>
+                              <span className="shrink-0 font-bold text-slate-900">
+                                {item.count}
+                              </span>
+                            </div>
+                            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className="h-full rounded-full bg-kp-red"
+                                style={{ width: `${Math.round((item.count / max) * 100)}%` }}
+                              />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </div>
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

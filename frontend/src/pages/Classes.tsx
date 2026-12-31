@@ -19,12 +19,22 @@ import { ClassStudentsModal } from '@/components/classes/ClassStudentsModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useAuth } from '@/context/AuthContext';
 import { apiRequest } from '@/utils/api';
+import { WEEKDAY_DISPLAY_ORDER, WEEKDAY_SHORT } from '@/utils/weekdays';
 import type { ClassGroup } from '@/types';
 
 const classSchema = z.object({
   name: z.string().trim().min(2, 'Informe o nome da turma'),
   instructorName: z.string().trim().optional(),
-  daysOfWeek: z.string().trim().min(2, 'Informe os dias da semana'),
+  weekDays: z.array(z.number()).min(1, 'Selecione pelo menos um dia da semana'),
+  room: z.string().trim().optional(),
+  capacity: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === '' || (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 500),
+      'Vagas deve ser um número de 1 a 500'
+    )
+    .optional(),
   startTime: z.string().trim().min(4, 'Informe o início'),
   endTime: z.string().trim().min(4, 'Informe o término'),
   isActive: z.boolean(),
@@ -53,18 +63,32 @@ export function Classes() {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ClassFormValues>({
     resolver: zodResolver(classSchema),
     defaultValues: {
       name: '',
       instructorName: '',
-      daysOfWeek: 'Seg, Qua, Sex',
+      weekDays: [1, 3, 5],
+      room: '',
+      capacity: '',
       startTime: '19:00',
       endTime: '20:30',
       isActive: true,
     },
   });
+
+  const selectedWeekDays = watch('weekDays') || [];
+
+  const toggleWeekDay = (day: number) => {
+    const current = selectedWeekDays;
+    const next = current.includes(day)
+      ? current.filter((d) => d !== day)
+      : [...current, day];
+    setValue('weekDays', next, { shouldValidate: true, shouldDirty: true });
+  };
 
   const loadClasses = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -87,7 +111,9 @@ export function Classes() {
     reset({
       name: '',
       instructorName: '',
-      daysOfWeek: 'Seg, Qua, Sex',
+      weekDays: [1, 3, 5],
+      room: '',
+      capacity: '',
       startTime: '19:00',
       endTime: '20:30',
       isActive: true,
@@ -100,7 +126,9 @@ export function Classes() {
     reset({
       name: cls.name,
       instructorName: cls.instructorName || '',
-      daysOfWeek: cls.daysOfWeek,
+      weekDays: cls.weekDays?.length ? cls.weekDays : [],
+      room: cls.room || '',
+      capacity: cls.capacity !== null && cls.capacity !== undefined ? String(cls.capacity) : '',
       startTime: cls.startTime,
       endTime: cls.endTime,
       isActive: cls.isActive,
@@ -109,17 +137,21 @@ export function Classes() {
   };
 
   const onSubmit = async (values: ClassFormValues) => {
+    const payload = {
+      ...values,
+      capacity: values.capacity ? Number(values.capacity) : null,
+    };
     try {
       if (editing) {
         await apiRequest(`/api/classes/${editing.id}`, {
           method: 'PATCH',
-          body: JSON.stringify(values),
+          body: JSON.stringify(payload),
         });
         toast.success('Turma atualizada com sucesso.');
       } else {
         await apiRequest('/api/classes', {
           method: 'POST',
-          body: JSON.stringify(values),
+          body: JSON.stringify(payload),
         });
         toast.success('Turma criada com sucesso.');
       }
@@ -210,6 +242,12 @@ export function Classes() {
                       <Clock className="h-3.5 w-3.5 text-kp-red" />
                       {cls.daysOfWeek} · {cls.startTime}–{cls.endTime}
                     </p>
+                    {cls.room && (
+                      <p className="flex items-center gap-2 text-slate-500">
+                        <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
+                        Espaço: {cls.room}
+                      </p>
+                    )}
                     <button
                       type="button"
                       onClick={() => setViewingStudents(cls)}
@@ -222,6 +260,41 @@ export function Classes() {
                       </span>
                       <span className="text-[11px] font-medium text-slate-400">Ver alunos</span>
                     </button>
+                    {cls.capacity !== null && cls.capacity !== undefined && (
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] font-semibold">
+                          <span
+                            className={
+                              cls.studentsCount >= cls.capacity ? 'text-kp-red' : 'text-slate-600'
+                            }
+                          >
+                            {cls.studentsCount}/{cls.capacity} vagas
+                          </span>
+                          <span className="text-slate-400">
+                            {cls.studentsCount >= cls.capacity
+                              ? 'Turma cheia'
+                              : `${Math.max(0, cls.capacity - cls.studentsCount)} vaga(s) livre(s)`}
+                          </span>
+                        </div>
+                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              cls.studentsCount >= cls.capacity ? 'bg-kp-red' : 'bg-emerald-500'
+                            }`}
+                            style={{
+                              width: `${Math.min(100, Math.round((cls.studentsCount / cls.capacity) * 100))}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {cls.waitlistCount > 0 && (
+                      <p className="flex items-center gap-2 text-[11px] font-medium text-amber-700">
+                        <Users className="h-3.5 w-3.5" />
+                        {cls.waitlistCount} na lista de espera
+                        {cls.waitlistNotifiedCount > 0 && ` · ${cls.waitlistNotifiedCount} avisado(s)`}
+                      </p>
+                    )}
                     <p className="flex items-center gap-2">
                       <UserCheck className="h-3.5 w-3.5 text-slate-400" />
                       {cls.attendancesCount} presença(s) registrada(s)
@@ -313,21 +386,71 @@ export function Classes() {
               </div>
 
               <div>
-                <label className={labelClass} htmlFor="daysOfWeek">
-                  Dias da semana *
-                </label>
-                <input
-                  id="daysOfWeek"
-                  type="text"
-                  placeholder="Ex.: Seg, Qua, Sex"
-                  {...register('daysOfWeek')}
-                  className={inputClass}
-                />
-                {errors.daysOfWeek && (
+                <span className={labelClass}>Dias da semana *</span>
+                <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Dias da semana">
+                  {WEEKDAY_DISPLAY_ORDER.map((day) => {
+                    const active = selectedWeekDays.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => toggleWeekDay(day)}
+                        aria-pressed={active}
+                        className={`rounded-xl border px-1 py-2 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'border-kp-red bg-kp-red text-white shadow-sm'
+                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-kp-red/40 hover:bg-white'
+                        }`}
+                      >
+                        {WEEKDAY_SHORT[day]}
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.weekDays && (
                   <p className="mt-1 text-xs font-medium text-kp-red">
-                    {errors.daysOfWeek.message}
+                    {errors.weekDays.message}
                   </p>
                 )}
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="room">
+                  Espaço / Tatame (opcional)
+                </label>
+                <input
+                  id="room"
+                  type="text"
+                  placeholder="Ex.: Tatame 1, Sala Kids"
+                  {...register('room')}
+                  className={inputClass}
+                />
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Usado para destacar conflitos de horário na grade semanal.
+                </p>
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="capacity">
+                  Vagas na turma (opcional)
+                </label>
+                <input
+                  id="capacity"
+                  type="number"
+                  min={1}
+                  max={500}
+                  step={1}
+                  placeholder="Ex.: 20 (deixe vazio para ilimitado)"
+                  {...register('capacity')}
+                  className={inputClass}
+                />
+                {errors.capacity && (
+                  <p className="mt-1 text-xs font-medium text-kp-red">{errors.capacity.message}</p>
+                )}
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Com vagas definidas, a turma bloqueia novos vínculos acima do limite e oferece a
+                  lista de espera.
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">

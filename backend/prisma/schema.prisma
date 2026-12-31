@@ -54,6 +54,9 @@ model Tenant {
   beltHistory      BeltHistory[]
   documents        AthleteDocument[]
   auditLogs        AuditLog[]
+  graduationRules  GraduationRule[]
+  waitlist         ClassWaitlist[]
+  trials           TrialClass[]
 
   @@map("tenants")
 }
@@ -72,6 +75,7 @@ model User {
   tenantUsers        TenantUser[]
   createdMemberships TenantUser[] @relation("TenantUserCreatedBy")
   checkInsRegistered Attendance[] @relation("AttendanceRegisteredBy")
+  promotions         BeltHistory[] @relation("BeltHistoryPromotedBy")
   refreshTokens      RefreshToken[]
   passwordResetTokens PasswordResetToken[]
   auditLogs          AuditLog[]
@@ -118,6 +122,9 @@ model Athlete {
   status                AthleteStatus @default(ACTIVE)
   medicalClearance      Boolean       @default(false) @map("medical_clearance")
   healthNotes           String?       @map("health_notes") @db.Text
+  technicalEvaluation   Int?          @map("technical_evaluation")
+  behaviorEvaluation    Int?          @map("behavior_evaluation")
+  competitionResults    String?       @map("competition_results") @db.Text
   notes                 String?
   exitReason            String?       @map("exit_reason")
   deletedAt             DateTime?     @map("deleted_at")
@@ -129,6 +136,8 @@ model Athlete {
   beltHistory      BeltHistory[]
   classEnrollments ClassEnrollment[]
   documents        AthleteDocument[]
+  waitlistEntries  ClassWaitlist[]
+  trials           TrialClass[]
 
   @@unique([tenantId, cpf])
   @@index([tenantId, status])
@@ -166,6 +175,9 @@ model ClassGroup {
   name           String
   instructorName String?      @map("instructor_name")
   daysOfWeek     String       @map("days_of_week")
+  weekDays       Int[]        @default([]) @map("week_days")
+  room           String?
+  capacity       Int?
   startTime      String       @map("start_time")
   endTime        String       @map("end_time")
   isActive       Boolean      @default(true) @map("is_active")
@@ -176,10 +188,55 @@ model ClassGroup {
   tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   attendances      Attendance[]
   classEnrollments ClassEnrollment[]
+  waitlist         ClassWaitlist[]
+  trials           TrialClass[]
 
   @@index([tenantId, isActive])
   @@index([tenantId, deletedAt])
   @@map("class_groups")
+}
+
+model ClassWaitlist {
+  id           String    @id @default(uuid())
+  tenantId     String    @map("tenant_id")
+  athleteId    String    @map("athlete_id")
+  classGroupId String    @map("class_group_id")
+  notifiedAt   DateTime? @map("notified_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  athlete    Athlete    @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  classGroup ClassGroup @relation(fields: [classGroupId], references: [id], onDelete: Cascade)
+
+  @@unique([athleteId, classGroupId])
+  @@index([tenantId, classGroupId])
+  @@index([tenantId, athleteId])
+  @@map("class_waitlist")
+}
+
+model TrialClass {
+  id            String    @id @default(uuid())
+  tenantId      String    @map("tenant_id")
+  fullName      String    @map("full_name")
+  phone         String
+  email         String?
+  source        String?
+  classGroupId  String?   @map("class_group_id")
+  scheduledDate DateTime  @map("scheduled_date") @db.Date
+  status        String    @default("SCHEDULED")
+  notes         String?
+  athleteId     String?   @map("athlete_id")
+  createdById   String?   @map("created_by_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  classGroup ClassGroup? @relation(fields: [classGroupId], references: [id], onDelete: SetNull)
+  athlete    Athlete?    @relation(fields: [athleteId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status])
+  @@index([tenantId, scheduledDate])
+  @@map("trial_classes")
 }
 
 model ClassEnrollment {
@@ -229,11 +286,13 @@ model BeltHistory {
   promotedAt              DateTime @default(now()) @map("promoted_at")
   classesCountAtPromotion Int      @default(0) @map("classes_count_at_promotion")
   promotedBy              String?  @map("promoted_by")
+  promotedById            String?  @map("promoted_by_id")
   notes                   String?
   createdAt               DateTime @default(now()) @map("created_at")
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  tenant         Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  athlete        Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  promotedByUser User?   @relation("BeltHistoryPromotedBy", fields: [promotedById], references: [id], onDelete: SetNull)
 
   @@index([tenantId, athleteId, promotedAt])
   @@map("belt_history")
@@ -270,6 +329,25 @@ model PasswordResetToken {
 
   @@index([userId])
   @@map("password_reset_tokens")
+}
+
+model GraduationRule {
+  id                 String   @id @default(uuid())
+  tenantId           String   @map("tenant_id")
+  belt               Belt
+  ageGroup           String   @map("age_group")
+  classesPerStripe   Int      @map("classes_per_stripe")
+  minMonthsInBelt    Int      @default(0) @map("min_months_in_belt")
+  minTechnicalScore  Int?     @map("min_technical_score")
+  minBehaviorScore   Int?     @map("min_behavior_score")
+  requireCompetition Boolean  @default(false) @map("require_competition")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, belt, ageGroup])
+  @@map("graduation_rules")
 }
 
 model AuditLog {

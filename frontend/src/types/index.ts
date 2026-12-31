@@ -67,6 +67,9 @@ export interface Athlete {
   status: AthleteStatus;
   medicalClearance: boolean;
   healthNotes: string | null;
+  technicalEvaluation?: number | null;
+  behaviorEvaluation?: number | null;
+  competitionResults?: string | null;
   exitReason?: string | null;
   notes: string | null;
   classGroups?: AthleteClassGroup[];
@@ -106,8 +109,15 @@ export interface AthleteOverviewResponse {
     totalClasses: number;
     classesLast30Days: number;
     streak: number;
+    bestStreak: number;
     lastCheckInAt: string | null;
   };
+  attendanceDays: string[];
+  attendanceByClass: {
+    classGroupId: string;
+    name: string;
+    count: number;
+  }[];
   recentAttendances: {
     id: string;
     checkInDate: string;
@@ -225,12 +235,103 @@ export interface ClassGroup {
   name: string;
   instructorName: string | null;
   daysOfWeek: string;
+  weekDays: number[];
+  room: string | null;
+  capacity: number | null;
   startTime: string;
   endTime: string;
   isActive: boolean;
   attendancesCount: number;
   studentsCount: number;
+  waitlistCount: number;
+  waitlistNotifiedCount: number;
   createdAt: string;
+}
+
+export interface WaitlistEntry {
+  id: string;
+  position: number;
+  notifiedAt: string | null;
+  createdAt: string;
+  athlete: {
+    id: string;
+    fullName: string;
+    nickname: string | null;
+    photoUrl: string | null;
+    belt: Belt;
+    stripes: number;
+    phone: string | null;
+  };
+}
+
+export interface WaitlistResponse {
+  capacity: number | null;
+  enrolledCount: number;
+  waitlist: WaitlistEntry[];
+}
+
+export type TrialStatus = 'SCHEDULED' | 'ATTENDED' | 'ENROLLED' | 'DECLINED';
+
+export interface TrialItem {
+  id: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  source: string | null;
+  classGroupId: string | null;
+  classGroup: { id: string; name: string; startTime: string; endTime: string } | null;
+  scheduledDate: string;
+  status: TrialStatus;
+  notes: string | null;
+  athleteId: string | null;
+  athlete: { id: string; fullName: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TrialsResponse {
+  trials: TrialItem[];
+  summary: {
+    total: number;
+    scheduled: number;
+    attended: number;
+    enrolled: number;
+    declined: number;
+  };
+}
+
+export interface OccupancyRow {
+  classGroupId: string;
+  name: string;
+  instructorName: string | null;
+  room: string | null;
+  daysOfWeek: string;
+  weekDays: number[];
+  startTime: string;
+  endTime: string;
+  capacity: number | null;
+  enrolledCount: number;
+  sessions: number;
+  attendances: number;
+  averageAttendance: number;
+  occupancyRate: number | null;
+  enrollmentRate: number | null;
+  isFull: boolean;
+}
+
+export interface OccupancyReport {
+  period: { from: string; to: string; days: number };
+  totals: {
+    classes: number;
+    sessions: number;
+    attendances: number;
+    averageAttendancePerSession: number;
+    enrolled: number;
+    capacity: number | null;
+  };
+  rows: OccupancyRow[];
+  busiest: OccupancyRow[];
+  idlest: OccupancyRow[];
 }
 
 export interface ClassAthlete {
@@ -274,8 +375,33 @@ export interface BeltHistoryItem {
   promotedAt: string;
   classesCountAtPromotion: number;
   promotedBy: string | null;
+  promotedById?: string | null;
+  promotedByUser?: { id: string; name: string } | null;
   notes: string | null;
   createdAt: string;
+}
+
+export type AgeGroup = 'CHILD' | 'ADULT';
+
+export interface GraduationRule {
+  belt: Belt;
+  ageGroup: AgeGroup;
+  classesPerStripe: number;
+  minMonthsInBelt: number;
+  minTechnicalScore: number | null;
+  minBehaviorScore: number | null;
+  requireCompetition: boolean;
+  configured?: boolean;
+}
+
+export interface GraduationCriterion {
+  key: 'classes' | 'timeInBelt' | 'technical' | 'behavior' | 'competition';
+  label: string;
+  required: boolean;
+  met: boolean;
+  current: string;
+  target: string;
+  reason: string | null;
 }
 
 export interface GraduationCandidate {
@@ -287,12 +413,20 @@ export interface GraduationCandidate {
     belt: Belt;
     stripes: number;
     enrollmentDate: string;
+    birthDate?: string | null;
+    technicalEvaluation?: number | null;
+    behaviorEvaluation?: number | null;
+    competitionResults?: string | null;
   };
+  ageGroup: AgeGroup;
+  rule: GraduationRule;
   totalClasses: number;
   classesSincePromotion: number;
   classesPerStripe: number;
   progressPercent: number;
   isEligible: boolean;
+  criteria: GraduationCriterion[];
+  pendingCriteria: string[];
   lastPromotionAt: string | null;
   lastCheckInAt: string | null;
 }
@@ -307,11 +441,21 @@ export interface GraduationsResponse {
   candidates: GraduationCandidate[];
 }
 
+export interface GraduationRulesResponse {
+  defaultClassesPerStripe: number;
+  rules: GraduationRule[];
+}
+
 export interface AthleteHistoryResponse {
   athlete: Athlete;
   totalClasses: number;
   classesSincePromotion: number;
   classesPerStripe: number;
   progressPercent: number;
+  ageGroup: AgeGroup;
+  rule: GraduationRule;
+  criteria: GraduationCriterion[];
+  isEligible: boolean;
+  pendingCriteria: string[];
   history: BeltHistoryItem[];
 }
